@@ -1,0 +1,53 @@
+namespace NasConnector.Core.Models;
+
+/// <summary>
+/// Préférences et réglages globaux de l'application NAS Connector.
+/// </summary>
+public class AppSettings
+{
+    public int SchemaVersion { get; set; } = 1;
+
+    /// <summary>
+    /// Thème visuel de l'interface : "System", "Light", "Dark".
+    /// </summary>
+    public string Theme { get; set; } = "System";
+
+    /// <summary>
+    /// Si vrai, l'application se lance automatiquement au démarrage de la session Windows.
+    /// </summary>
+    public bool StartWithWindows { get; set; } = false;
+
+    /// <summary>
+    /// Si vrai, le bouton [✕] de fermeture minimise dans la zone de notification au lieu de quitter.
+    /// </summary>
+    /// <summary>
+    /// Faux par défaut : fermer la fenêtre quitte l'application. L'utilisateur peut choisir de la réduire près de l'horloge.
+    /// </summary>
+    public bool MinimizeToTrayOnClose { get; set; } = false;
+
+    /// <summary>
+    /// Affiche une info-bulle près de l'horloge lors des montages et démontages.
+    /// </summary>
+    public bool ShowNotifications { get; set; } = true;
+
+    /// <summary>
+    /// Délai d'attente réseau maximal en millisecondes pour les pré-tests TCP (par défaut 1500 ms).
+    /// </summary>
+    public int NetworkTimeoutMs { get; set; } = 1500;
+
+    /// <summary>
+    /// Affiche ou masque la jauge indicative de capacité volumique dans le tableau de bord.
+    /// </summary>
+    public bool ShowDriveCapacityInfo { get; set; } = true;
+
+    /// <summary>
+    /// Date de la dernière modification des paramètres.
+    /// </summary>
+    public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Dépôt GitHub facultatif, sous la forme propriétaire/dépôt. Vide : aucune vérification en ligne.
+    /// </summary>
+    public string UpdateRepository { get; set; } = string.Empty;
+}
+

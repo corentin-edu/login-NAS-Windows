@@ -1,0 +1,76 @@
+<UserControl x:Class="NasConnector.App.Views.AboutView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,10,0">
+            <TextBlock Text="À propos de NAS Connector" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" />
+
+            <!-- CARTE D'IDENTITÉ -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="60" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="12" Background="{DynamicResource AccentBrush}" VerticalAlignment="Top">
+                        <TextBlock Text="&#xEC05;" FontFamily="Segoe MDL2 Assets, Segoe Fluent Icons" FontSize="26" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                        <TextBlock Text="{Binding AppName}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding AppVersion, StringFormat='Version {0} (bêta de test)'}" FontSize="13" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" Margin="0,2,0,8" />
+                        <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding Copyright}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- CONTEXTE ACADÉMIQUE -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Contexte et crédits" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding AcademicNotice}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                </StackPanel>
+            </Border>
+
+            <!-- INFORMATIONS SYSTÈME -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Environnement d'exécution" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Framework d'exécution :" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding RuntimeInfo}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Système d'exploitation :" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding OsInfo}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <Grid Margin="0,0,0,6">
+                        <TextBlock Text="Architecture du processus :" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding ProcessArchitecture}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- BOUTONS D'ACTION (LOGS ET INFOS) -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Copier les informations système" Height="36" Padding="14,0" Margin="0,0,10,0" Cursor="Hand"
+                        Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
+                        Command="{Binding CopySystemInfoCommand}">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                </Button>
+
+                <Button Content="Ouvrir le journal des événements (Log)" Height="36" Padding="16,0" Cursor="Hand"
+                        Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="12" FontWeight="SemiBold"
+                        Command="{Binding OpenLogFileCommand}">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

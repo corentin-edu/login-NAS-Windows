@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>NasConnector.App</RootNamespace>
+    <AssemblyName>NASConnector</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\nas-connector.ico</ApplicationIcon>
+    <Description>Application officielle Windows pour la connexion et la gestion de lecteurs réseau NAS.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Assets\nas-connector.ico" />
+    <Resource Include="Assets\nas-connector.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NasConnector.Core\NasConnector.Core.csproj" />
+    <ProjectReference Include="..\NasConnector.Infrastructure\NasConnector.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
+

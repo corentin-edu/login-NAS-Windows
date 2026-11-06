@@ -1,0 +1,118 @@
+<UserControl x:Class="NasConnector.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,10,0">
+            <TextBlock Text="Paramètres généraux" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" />
+
+            <!-- SECTION THÈME ET APPARENCE -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Apparence et thème visuel" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    <TextBlock Text="Choisissez le thème d'affichage de l'application." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Content="Thème système (Auto)" Margin="0,0,16,0" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     Checked="ThemeRadio_Checked" Tag="System" x:Name="RbThemeSystem" />
+                        <RadioButton Content="Clair" Margin="0,0,16,0" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     Checked="ThemeRadio_Checked" Tag="Light" x:Name="RbThemeLight" />
+                        <RadioButton Content="Sombre" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     Checked="ThemeRadio_Checked" Tag="Dark" x:Name="RbThemeDark" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- SECTION INTÉGRATION WINDOWS -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Comportement et intégration Windows" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    
+                    <CheckBox Content="Lancer NAS Connector au démarrage de la session Windows" 
+                              IsChecked="{Binding StartWithWindows}" Margin="0,6,0,8" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <TextBlock Text="Fermer la fenêtre quitte l'application. Cochez l'option suivante seulement si vous voulez qu'elle reste près de l'horloge." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <CheckBox Content="Réduire dans la zone de notification au lieu de quitter" 
+                              IsChecked="{Binding MinimizeToTrayOnClose}" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <CheckBox Content="Afficher une info-bulle près de l'horloge lors des connexions et déconnexions" 
+                              IsChecked="{Binding ShowNotifications}" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <CheckBox Content="Afficher la capacité volumique indicative du volume partagé sur le tableau de bord" 
+                              IsChecked="{Binding ShowDriveCapacityInfo}" Margin="0,0,0,4" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- SECTION RÉSEAU -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Performances et réseau" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    <TextBlock Text="Délai d'attente maximal pour les pré-tests réseau TCP (en millisecondes) :" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                    <TextBox Text="{Binding NetworkTimeoutMs, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                    <TextBlock Text="Par défaut : 1500 ms (évite les blocages système prolongés)." FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- SECTION SAUVEGARDES ET MIGRATION -->
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                <StackPanel>
+                    <TextBlock Text="Sauvegardes et migration historique" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,12">
+                        <Button Content="Créer une sauvegarde manuelle" Height="34" Padding="14,0" Margin="0,0,10,0" Cursor="Hand"
+                                Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
+                                Command="{Binding CreateBackupCommand}">
+                            <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                        </Button>
+
+                        <Button Content="Vérifier la migration depuis l'ancienne Suite NAS" Height="34" Padding="14,0" Cursor="Hand"
+                                Background="Transparent" Foreground="{DynamicResource AccentBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" FontSize="12"
+                                Command="{Binding CheckMigrationCommand}">
+                            <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Liste des sauvegardes disponibles -->
+                    <TextBlock Text="Archives de sauvegarde disponibles pour restauration :" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                    <ItemsControl ItemsSource="{Binding AvailableBackups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SidebarBackgroundBrush}" CornerRadius="6" Padding="8,6" Margin="0,0,0,4">
+                                    <Grid>
+                                        <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <Button Content="Restaurer" HorizontalAlignment="Right" Padding="8,2" FontSize="11" Cursor="Hand"
+                                                Background="Transparent" Foreground="{DynamicResource AccentBrush}" BorderThickness="0"
+                                                Command="{Binding DataContext.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                <StackPanel>
+                    <TextBlock Text="Mises à jour" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding CurrentVersion, StringFormat='Version installée : {0}'}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" />
+                    <TextBlock Text="Dépôt GitHub public facultatif, sous la forme propriétaire/dépôt. Laissez vide : le bouton n'envoie rien." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBox Text="{Binding UpdateRepository, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                    <Button Content="Vérifier les mises à jour" Height="34" Padding="14,0" HorizontalAlignment="Left" Cursor="Hand"
+                            Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
+                            Command="{Binding CheckForUpdatesCommand}">
+                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                    </Button>
+                    <TextBlock Text="{Binding UpdateStatus}" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- BOUTON ENREGISTRER -->
+            <Button Content="Enregistrer les paramètres" Height="38" Padding="24,0" HorizontalAlignment="Right" Cursor="Hand"
+                    Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="13" FontWeight="SemiBold"
+                    Command="{Binding SaveSettingsCommand}">
+                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+            </Button>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

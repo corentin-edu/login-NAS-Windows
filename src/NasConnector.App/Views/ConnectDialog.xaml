@@ -1,0 +1,110 @@
+<Window x:Class="NasConnector.App.Views.ConnectDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Connexion au NAS"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource WindowForegroundBrush}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True">
+
+    <Border Padding="26">
+        <StackPanel>
+            <!-- En-tête -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentBrush}" Margin="0,0,12,0">
+                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets, Segoe Fluent Icons" FontSize="20" Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Authentification requise" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding Profile.Name, StringFormat='Profil : {0}'}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="{Binding Profile.ServerAddress, StringFormat='Serveur cible : {0}'}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
+
+            <!-- Nom d'utilisateur -->
+            <TextBlock Text="Nom d'utilisateur" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+            <TextBox x:Name="TxtUsername" Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" IsEnabled="{Binding CanInteract}" />
+
+            <!-- Mot de passe -->
+            <TextBlock Text="Mot de passe" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4" />
+            <PasswordBox x:Name="PbPassword" Margin="0,0,0,10" IsEnabled="{Binding CanInteract}" PasswordChanged="PbPassword_PasswordChanged" />
+
+            <!-- Options de mémorisation -->
+            <CheckBox Content="Mémoriser le nom d'utilisateur" IsChecked="{Binding RememberUsername}" Margin="0,0,0,6" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <CheckBox Content="Mémoriser le mot de passe (Gestionnaire d'identifiants Windows)" IsChecked="{Binding RememberPassword}" Margin="0,0,0,14" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <!-- Bandeau de statut / erreur -->
+            <Border Background="{DynamicResource StatusDisconnectedBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,14">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusMessage, Converter={x:Null}}" Value="False">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Border>
+
+            <!-- Boîte de résolution conflit 1219 -->
+            <Border Background="#1ADC2626" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowConflict1219Options}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="Une session avec un autre compte est déjà active sur ce serveur. Choisissez la connexion à fermer. Les autres restent ouvertes." FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
+                    <ListBox ItemsSource="{Binding ExistingServerConnections}"
+                             SelectedItem="{Binding SelectedServerConnection}"
+                             DisplayMemberPath="DisplayText"
+                             MaxHeight="120" Margin="0,8,0,0" />
+                    <Button Content="Fermer uniquement la connexion sélectionnée" Height="32" Margin="0,8,0,0" Cursor="Hand"
+                            Background="{DynamicResource ErrorBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="11" FontWeight="SemiBold"
+                            Command="{Binding CloseSelectedConnectionCommand}">
+                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4" /></Style></Button.Resources>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Boutons Annuler / Se connecter -->
+            <Grid Margin="0,6,0,0">
+                <Button Content="Annuler" Width="100" Height="36" HorizontalAlignment="Left" Cursor="Hand"
+                        Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="13"
+                        Command="{Binding CancelCommand}">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                </Button>
+
+                <Button Content="Se connecter" Width="130" Height="36" HorizontalAlignment="Right" Cursor="Hand"
+                        Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="13" FontWeight="SemiBold"
+                        Command="{Binding ConnectCommand}" IsDefault="True">
+                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
+                </Button>
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>
+

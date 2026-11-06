@@ -1,0 +1,21 @@
+{
+  "SchemaVersion": 1,
+  "ActiveProfile": "NAS École",
+  "Profiles": [
+    {
+      "Name": "NAS École",
+      "Server": "192.168.0.247",
+      "HomeShare": "home",
+      "HomeDrive": "H:",
+      "PublicShare": "Public",
+      "PublicDrive": "P:"
+    }
+  ],
+  "Security": {
+    "RequirePin": false,
+    "PinHash": "",
+    "PinSalt": ""
+  },
+  "Theme": "Auto",
+  "LastUpdated": null
+}
