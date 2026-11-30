@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -43,19 +43,19 @@ public partial class App : Application
             return;
         }
 
-        // 2. Gestion globale des exceptions non interceptées
+        // 2. Logger partagé — créé avant les handlers pour éviter plusieurs instances concurrentes
+        ILoggerService logger = new FileLoggerService();
+
         AppDomain.CurrentDomain.UnhandledException += (s, args) =>
         {
             if (args.ExceptionObject is Exception ex)
             {
-                var logger = new FileLoggerService();
                 logger.Error("Exception non gérée au niveau de l'AppDomain", ex);
             }
         };
 
         DispatcherUnhandledException += (s, args) =>
         {
-            var logger = new FileLoggerService();
             logger.Error("Exception non gérée au niveau du Dispatcher UI", args.Exception);
             AppDialog.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
@@ -64,7 +64,6 @@ public partial class App : Application
         base.OnStartup(e);
 
         // 3. Composition des services (Injection de dépendances manuelle légère et robuste)
-        ILoggerService logger = new FileLoggerService();
         logger.Info($"Démarrage de NAS Connector v{AppVersionInfo.Display}");
 
         IProfileRepository profileRepo = new JsonProfileRepository(logger);
@@ -85,13 +84,16 @@ public partial class App : Application
             updateCatalog,
             logger);
 
+        // shortcut: sûr tant que LocalStoreProtection ne contient aucun vrai await I/O
         var saved = profileRepo.LoadSettingsAsync().GetAwaiter().GetResult();
         ThemeManager.Instance.ApplyTheme(saved.Theme);
 
         var mainWindow = new MainWindow(mainVm, profileRepo);
         mainWindow.Show();
         LaunchRequest.TryParse(e.Args, out LaunchRequest? launch);
-        _ = mainVm.InitializeAsync(launch);
+        mainVm.InitializeAsync(launch).ContinueWith(
+            t => logger.Error("Erreur fatale lors de l'initialisation", t.Exception!.InnerException),
+            TaskContinuationOptions.OnlyOnFaulted);
     }
 
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
