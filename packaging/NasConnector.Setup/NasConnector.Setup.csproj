@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>NasConnector.Setup</RootNamespace>
+    <AssemblyName>NASConnector-Setup</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>..\..\src\NasConnector.App\Assets\nas-connector.ico</ApplicationIcon>
+    <Description>Installation, mise à jour et désinstallation de NAS Connector.</Description>
+    <IncludePayload Condition="'$(IncludePayload)' == ''">false</IncludePayload>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NasConnector.Core\NasConnector.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IncludePayload)' == 'true'">
+    <EmbeddedResource Include="..\..\publish\win-x64\NASConnector.exe" LogicalName="payload.NASConnector.exe" />
+  </ItemGroup>
+
+</Project>

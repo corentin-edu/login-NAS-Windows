@@ -1,0 +1,306 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using Microsoft.Win32;
+using NasConnector.App;
+using NasConnector.App.Services;
+using NasConnector.Core.Models;
+using NasConnector.Core.Services;
+using NasConnector.Core.Utilities;
+
+namespace NasConnector.App.ViewModels;
+
+public class SettingsViewModel : ViewModelBase
+{
+    private readonly IProfileRepository _profileRepository;
+    private readonly IMigrationService _migrationService;
+    private readonly ILoggerService _logger;
+
+    private AppSettings _settings = new();
+    private string _selectedTheme = "System";
+    private string? _currentThemeApplied;
+    private bool _startWithWindows;
+    private bool _minimizeToTrayOnClose;
+    private bool _showNotifications = true;
+    private bool _showDriveCapacityInfo = true;
+    private int _networkTimeoutMs = 1500;
+    private string _statusMessage = string.Empty;
+    private string _updateStatus = "Aucune vérification n'a été lancée.";
+    private readonly IUpdateCatalog _updateCatalog;
+
+    public string SelectedTheme
+    {
+        get => _selectedTheme;
+        set
+        {
+            if (SetProperty(ref _selectedTheme, value) || !string.Equals(_currentThemeApplied, value, StringComparison.OrdinalIgnoreCase))
+            {
+                _currentThemeApplied = value;
+                ThemeManager.Instance.ApplyTheme(value);
+            }
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set => SetProperty(ref _startWithWindows, value);
+    }
+
+    public bool MinimizeToTrayOnClose
+    {
+        get => _minimizeToTrayOnClose;
+        set => SetProperty(ref _minimizeToTrayOnClose, value);
+    }
+
+    public bool ShowNotifications
+    {
+        get => _showNotifications;
+        set => SetProperty(ref _showNotifications, value);
+    }
+
+    public bool ShowDriveCapacityInfo
+    {
+        get => _showDriveCapacityInfo;
+        set => SetProperty(ref _showDriveCapacityInfo, value);
+    }
+
+    public int NetworkTimeoutMs
+    {
+        get => _networkTimeoutMs;
+        set => SetProperty(ref _networkTimeoutMs, value);
+    }
+
+    public string UpdateStatus
+    {
+        get => _updateStatus;
+        set => SetProperty(ref _updateStatus, value);
+    }
+
+    public string CurrentVersion => AppVersionInfo.Display;
+
+    public string StatusMessage
+    {
+        get => _statusMessage;
+        set => SetProperty(ref _statusMessage, value);
+    }
+
+    public ObservableCollection<BackupFile> AvailableBackups { get; } = new();
+    public event Action? ProfilesRestored;
+
+    public AsyncRelayCommand SaveSettingsCommand { get; }
+    public AsyncRelayCommand CreateBackupCommand { get; }
+    public AsyncRelayCommand<string> RestoreBackupCommand { get; }
+    public AsyncRelayCommand CheckMigrationCommand { get; }
+    public AsyncRelayCommand CheckForUpdatesCommand { get; }
+
+    public event Action? RequestMigrationDialog;
+    public event Action? SettingsSaved;
+
+    public SettingsViewModel(
+        IProfileRepository profileRepository,
+        IMigrationService migrationService,
+        IUpdateCatalog updateCatalog,
+        ILoggerService logger)
+    {
+        _profileRepository = profileRepository;
+        _migrationService = migrationService;
+        _updateCatalog = updateCatalog;
+        _logger = logger;
+
+        SaveSettingsCommand = new AsyncRelayCommand(SaveSettingsAsync);
+        CreateBackupCommand = new AsyncRelayCommand(CreateBackupAsync);
+        RestoreBackupCommand = new AsyncRelayCommand<string>(RestoreBackupAsync);
+        CheckMigrationCommand = new AsyncRelayCommand(CheckMigrationAsync);
+        CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync);
+    }
+
+    public async Task InitializeAsync()
+    {
+        _settings = await _profileRepository.LoadSettingsAsync();
+
+        SelectedTheme = _settings.Theme;
+        StartWithWindows = _settings.StartWithWindows;
+        MinimizeToTrayOnClose = _settings.MinimizeToTrayOnClose;
+        ShowNotifications = _settings.ShowNotifications;
+        ShowDriveCapacityInfo = _settings.ShowDriveCapacityInfo;
+        NetworkTimeoutMs = _settings.NetworkTimeoutMs;
+        UpdateStatus = string.IsNullOrWhiteSpace(UpdateSource.Repository)
+            ? "L'adresse de mise à jour sera intégrée plus tard. Aucune demande n'est envoyée."
+            : string.Empty;
+
+        RefreshBackupsList();
+
+        if (_profileRepository.SettingsLoadFailed)
+        {
+            StatusMessage = "Paramètres locaux illisibles. Aucune modification n'a été enregistrée.";
+            AppDialog.Show(
+                "Les paramètres locaux n'ont pas pu être lus. Vos fichiers n'ont pas été modifiés. Restaurez une sauvegarde ou contactez le support avant d'enregistrer.",
+                "Paramètres illisibles",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void RefreshBackupsList()
+    {
+        AvailableBackups.Clear();
+        foreach (var b in _profileRepository.GetAvailableBackups())
+        {
+            AvailableBackups.Add(new BackupFile(b));
+        }
+    }
+
+    public Task SaveQuietlyAsync() => PersistAsync(announce: false);
+
+    private Task SaveSettingsAsync() => PersistAsync(announce: true);
+
+    private async Task PersistAsync(bool announce)
+    {
+        _settings.Theme = SelectedTheme;
+        _settings.StartWithWindows = StartWithWindows;
+        _settings.MinimizeToTrayOnClose = MinimizeToTrayOnClose;
+        _settings.ShowNotifications = ShowNotifications;
+        NetworkTimeoutMs = NetworkTimeoutPolicy.Clamp(NetworkTimeoutMs);
+        _settings.ShowDriveCapacityInfo = ShowDriveCapacityInfo;
+        _settings.NetworkTimeoutMs = NetworkTimeoutMs;
+        _settings.UpdateRepository = string.Empty;
+
+        try
+        {
+            await _profileRepository.SaveSettingsAsync(_settings);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            StatusMessage = ex.Message;
+            if (announce)
+            {
+                AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            return;
+        }
+
+        UpdateWindowsStartup(StartWithWindows);
+        SettingsSaved?.Invoke();
+        if (announce)
+        {
+            StatusMessage = "Paramètres enregistrés avec succès.";
+            AppDialog.Show("Paramètres enregistrés avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private static void UpdateWindowsStartup(bool enable)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
+            if (key != null)
+            {
+                if (enable)
+                {
+                    string exePath = Environment.ProcessPath ?? string.Empty;
+                    if (!string.IsNullOrEmpty(exePath))
+                    {
+                        key.SetValue("NASConnector", $"\"{exePath}\" --minimized");
+                    }
+                }
+                else
+                {
+                    key.DeleteValue("NASConnector", throwOnMissingValue: false);
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task CreateBackupAsync()
+    {
+        try
+        {
+            string backupPath = await _profileRepository.CreateBackupAsync();
+            RefreshBackupsList();
+            if (!string.IsNullOrEmpty(backupPath))
+            {
+                AppDialog.Show($"Sauvegarde créée avec succès dans :\n{backupPath}", "Sauvegarde réussie", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDialog.Show($"Erreur création sauvegarde : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task RestoreBackupAsync(string? backupPath)
+    {
+        if (string.IsNullOrWhiteSpace(backupPath)) return;
+
+        var confirm = AppDialog.Show(
+            $"Voulez-vous restaurer la configuration depuis cette archive ?\n\n{backupPath}\n\nCette opération remplacera les profils actuels.",
+            "Confirmer la restauration",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        try
+        {
+            await _profileRepository.RestoreBackupAsync(backupPath);
+            ProfilesRestored?.Invoke();
+            AppDialog.Show("Configuration restaurée avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            AppDialog.Show($"Erreur lors de la restauration : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public async Task CheckForUpdatesQuietlyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UpdateSource.Repository))
+        {
+            return;
+        }
+
+        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+        if (result.UpdateAvailable)
+        {
+            UpdateStatus = result.Message;
+            AppDialog.Show(result.Message, "Mise à jour", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        UpdateStatus = "Vérification…";
+        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+        UpdateStatus = result.Message;
+    }
+
+    private async Task CheckMigrationAsync()
+    {
+        var inspection = await _migrationService.InspectLegacyConfigurationAsync();
+        if (inspection.LegacyConfigDetected && inspection.ConvertedProfiles.Count > 0)
+        {
+            RequestMigrationDialog?.Invoke();
+        }
+        else
+        {
+            AppDialog.Show("Aucune ancienne configuration de la Suite NAS n'a été détectée dans %LOCALAPPDATA%\\NAS-Connecteur.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+}
+
+public sealed class BackupFile
+{
+    public BackupFile(string fullPath)
+    {
+        FullPath = fullPath;
+        Name = System.IO.Path.GetFileName(fullPath);
+    }
+
+    public string FullPath { get; }
+    public string Name { get; }
+}
+

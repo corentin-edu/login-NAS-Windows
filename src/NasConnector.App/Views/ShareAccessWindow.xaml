@@ -1,0 +1,22 @@
+<Window x:Class="NasConnector.App.Views.ShareAccessWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Tester l'accès" Width="420" MinWidth="320" SizeToContent="Height" MaxHeight="640"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize"
+        Background="{DynamicResource WindowBackgroundBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="16">
+        <TextBlock Text="Aucune connexion n'est tentée tant que vous n'avez pas rempli les trois champs et cliqué." TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+        <TextBlock Text="Serveur" Foreground="{DynamicResource TextSecondaryBrush}" />
+        <TextBox x:Name="ServerBox" Margin="0,4,0,8" />
+        <TextBlock Text="Nom d'utilisateur" Foreground="{DynamicResource TextSecondaryBrush}" />
+        <TextBox x:Name="UserBox" Margin="0,4,0,8" />
+        <TextBlock Text="Mot de passe (non enregistré)" Foreground="{DynamicResource TextSecondaryBrush}" />
+        <PasswordBox x:Name="PasswordBox" Margin="0,4,0,12" />
+        <Button Content="Tester maintenant" Height="32" HorizontalAlignment="Left" Padding="12,0" Click="Test_Click" />
+        <TextBlock x:Name="ResultText" TextWrapping="Wrap" Margin="0,12,0,8" Foreground="{DynamicResource TextPrimaryBrush}" />
+        <ListBox x:Name="ShareList" Height="90" />
+        <Button Content="Utiliser le partage sélectionné" Margin="0,12,0,0" Click="Use_Click" />
+    </StackPanel>
+    </ScrollViewer>
+</Window>
