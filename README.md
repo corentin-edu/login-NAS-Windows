@@ -1,5 +1,7 @@
 ﻿# NAS Connector
 
+[![Télécharger](https://img.shields.io/github/v/release/corentin-edu/login-NAS-Windows?label=Télécharger%20NASConnector&style=for-the-badge&logo=windows&color=0078D4)](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)
+
 Application Windows (C# / .NET 10 / WPF) pour connecter des partages SMB (NAS) sous Windows.
 Elle communique directement avec les API Win32 — aucun script PowerShell requis.
 
@@ -53,7 +55,7 @@ dotnet test NasConnector.sln
 
 ## Installation
 
-Télécharger `NASConnector-Setup.msi` depuis la page [Releases](https://github.com/corentin-edu/login-NAS-Windows/releases).
+Télécharger `NASConnector-Setup.exe` depuis la page [Releases](https://github.com/corentin-edu/login-NAS-Windows/releases).
 
 ## Licence
 
