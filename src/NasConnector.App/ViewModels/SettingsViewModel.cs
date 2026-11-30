@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using Microsoft.Win32;
 using NasConnector.App;
@@ -26,6 +26,7 @@ public class SettingsViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
     private string _updateStatus = "Aucune vérification n'a été lancée.";
     private readonly IUpdateCatalog _updateCatalog;
+    private readonly IUpdateInstaller _updateInstaller;
 
     public string SelectedTheme
     {
@@ -100,11 +101,13 @@ public class SettingsViewModel : ViewModelBase
         IProfileRepository profileRepository,
         IMigrationService migrationService,
         IUpdateCatalog updateCatalog,
+        IUpdateInstaller updateInstaller,
         ILoggerService logger)
     {
         _profileRepository = profileRepository;
         _migrationService = migrationService;
         _updateCatalog = updateCatalog;
+        _updateInstaller = updateInstaller;
         _logger = logger;
 
         SaveSettingsCommand = new AsyncRelayCommand(SaveSettingsAsync);
@@ -258,24 +261,60 @@ public class SettingsViewModel : ViewModelBase
 
     public async Task CheckForUpdatesQuietlyAsync()
     {
-        if (string.IsNullOrWhiteSpace(UpdateSource.Repository))
-        {
-            return;
-        }
+        if (!_updateInstaller.IsSupported) return;
 
-        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
-        if (result.UpdateAvailable)
-        {
-            UpdateStatus = result.Message;
-            AppDialog.Show(result.Message, "Mise à jour", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
+        var update = await _updateInstaller.CheckAsync();
+        if (update == null) return;
+
+        await _updateInstaller.DownloadAsync();
+        UpdateStatus = $"Mise à jour {update.RemoteVersion} prête — sera appliquée au prochain démarrage.";
     }
 
     private async Task CheckForUpdatesAsync()
     {
         UpdateStatus = "Vérification…";
-        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
-        UpdateStatus = result.Message;
+
+        UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+
+        if (textResult.ContactedServer && !textResult.UpdateAvailable && textResult.RemoteVersion != null)
+        {
+            if (Version.TryParse(CurrentVersion.TrimStart('v', 'V'), out var local) &&
+                Version.TryParse(textResult.RemoteVersion.TrimStart('v', 'V'), out var remote) &&
+                local > remote)
+            {
+                UpdateStatus = $"Tu es une version premium ! La version officielle est V{textResult.RemoteVersion}, toi tu as V{CurrentVersion}.";
+                return;
+            }
+        }
+
+        if (!_updateInstaller.IsSupported)
+        {
+            UpdateStatus = textResult.Message;
+            return;
+        }
+
+        var update = await _updateInstaller.CheckAsync();
+        if (update == null)
+        {
+            UpdateStatus = "Vous êtes à jour.";
+            return;
+        }
+
+        var confirm = AppDialog.Show(
+            $"Mise à jour {update.RemoteVersion} disponible. Installer maintenant ?\n\nL'application se relancera automatiquement.",
+            "Mise à jour disponible",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            UpdateStatus = $"Mise à jour {update.RemoteVersion} disponible — installation reportée.";
+            return;
+        }
+
+        UpdateStatus = "Téléchargement…";
+        await _updateInstaller.DownloadAsync(new Progress<int>(p => UpdateStatus = $"Téléchargement… {p}%"));
+        _updateInstaller.ApplyAndRestart();
     }
 
     private async Task CheckMigrationAsync()
