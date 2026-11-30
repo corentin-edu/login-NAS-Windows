@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using NasConnector.Core.Services;
 using NasConnector.Core.Utilities;
@@ -18,7 +19,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             return new UpdateCheckResult
             {
                 ContactedServer = false,
-                Message = "Aucun dépôt GitHub n'est indiqué. Aucune donnée n'a été envoyée. Quand un dépôt public sera choisi, ce bouton pourra comparer les numéros de version, sans télécharger l'installateur."
+                Message = "Impossible de vérifier la mise à jour."
             };
         }
 
@@ -27,7 +28,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             return new UpdateCheckResult
             {
                 ContactedServer = false,
-                Message = "La version locale est illisible. Aucune requête n'a été envoyée."
+                Message = "Impossible de vérifier la mise à jour."
             };
         }
 
@@ -35,15 +36,14 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
-            string address = $"https://api.github.com/repos/{owner}/{repo}/releases/latest";
-            using var response = await client.GetAsync(address, cancellationToken);
+            using var response = await client.GetAsync("https://api.github.com/repos/" + owner + "/" + repo + "/releases/latest", cancellationToken);
             string body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode || !TryReadTag(body, out string tag))
             {
                 return new UpdateCheckResult
                 {
                     ContactedServer = true,
-                    Message = "Le dépôt n'a pas fourni de version publiée. Aucun fichier n'a été téléchargé."
+                    Message = "Impossible de vérifier la mise à jour."
                 };
             }
 
@@ -53,7 +53,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 {
                     ContactedServer = true,
                     RemoteVersion = tag,
-                    Message = $"Une publication « {tag} » existe, mais son numéro n'est pas comparable. Aucun fichier n'a été téléchargé."
+                    Message = "Impossible de vérifier la mise à jour."
                 };
             }
 
@@ -64,16 +64,24 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
                 Message = newer
-                    ? $"La version {remote} est publiée. Téléchargez l'installateur vous-même et vérifiez son éditeur avant de l'ouvrir. NAS Connector ne l'installe pas automatiquement."
-                    : $"La version publiée ({remote}) n'est pas plus récente que {local}. Aucun fichier n'a été téléchargé."
+                    ? "Une nouvelle version est disponible."
+                    : "Aucune nouvelle mise à jour disponible."
+            };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or SocketException)
+        {
+            return new UpdateCheckResult
+            {
+                ContactedServer = false,
+                Message = "Impossible d'accéder à internet."
             };
         }
         catch (Exception)
         {
             return new UpdateCheckResult
             {
-                ContactedServer = true,
-                Message = "La vérification n'a pas abouti. Aucun fichier n'a été téléchargé et aucune configuration NAS n'a été envoyée."
+                ContactedServer = false,
+                Message = "Impossible de vérifier la mise à jour."
             };
         }
     }

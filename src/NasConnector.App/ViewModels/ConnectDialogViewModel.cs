@@ -126,6 +126,7 @@ public class ConnectDialogViewModel : ViewModelBase
     private void InitializeCredentials()
     {
         Username = Profile.RememberedUsername;
+        RememberPassword = Profile.RememberPassword;
 
         if (_credentialVault.TryGetCredential(Profile.Id, out var savedUser, out var savedPass))
         {
@@ -186,14 +187,22 @@ public class ConnectDialogViewModel : ViewModelBase
                     _credentialVault.DeleteCredential(Profile.Id);
                 }
 
-                // Mettre à jour le profil
-                var profiles = await _profileRepository.LoadProfilesAsync();
-                var existing = profiles.FirstOrDefault(p => p.Id == Profile.Id);
-                if (existing != null)
+                // Mettre à jour le profil (ne doit pas annuler une connexion SMB réussie)
+                try
                 {
-                    existing.RememberedUsername = Profile.RememberedUsername;
-                    existing.LastConnectedAt = Profile.LastConnectedAt;
-                    await _profileRepository.SaveProfilesAsync(profiles);
+                    var profiles = await _profileRepository.LoadProfilesAsync();
+                    var existing = profiles.FirstOrDefault(p => p.Id == Profile.Id);
+                    if (existing != null)
+                    {
+                        existing.RememberedUsername = Profile.RememberedUsername;
+                        existing.RememberPassword = RememberPassword;
+                        existing.LastConnectedAt = Profile.LastConnectedAt;
+                        await _profileRepository.SaveProfilesAsync(profiles);
+                    }
+                }
+                catch (LocalStoreWriteBlockedException ex)
+                {
+                    _logger.Warning(ex.Message);
                 }
 
                 RequestClose?.Invoke(true);
@@ -248,7 +257,7 @@ public class ConnectDialogViewModel : ViewModelBase
             return;
         }
 
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Fermer uniquement cette connexion ?\n\n{selected.DisplayText}\n\nLes autres lecteurs restent en place. Aucun fichier du NAS n'est supprimé.",
             "Confirmer la fermeture",
             MessageBoxButton.YesNo,
@@ -267,7 +276,7 @@ public class ConnectDialogViewModel : ViewModelBase
             var closed = await _smbService.CloseNamedConnectionAsync(selected.DisconnectName, force: false);
             if (!closed.Success && closed.Win32ErrorCode == NativeErrorCodes.ERROR_OPEN_FILES)
             {
-                var force = MessageBox.Show(
+                var force = AppDialog.Show(
                     "Des fichiers sont ouverts sur cette connexion. Forcer la fermeture peut faire perdre les modifications non enregistrées. Continuer ?",
                     "Fichiers ouverts",
                     MessageBoxButton.YesNo,

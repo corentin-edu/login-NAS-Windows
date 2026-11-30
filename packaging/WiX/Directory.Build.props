@@ -1,0 +1,3 @@
+<Project>
+  <!-- Ce dossier ne reprend pas les propriétés C# de la racine : la version MSI doit rester numérique. -->
+</Project>

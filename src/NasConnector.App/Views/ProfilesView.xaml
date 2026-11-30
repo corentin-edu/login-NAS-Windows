@@ -1,235 +1,241 @@
 <UserControl x:Class="NasConnector.App.Views.ProfilesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sys="clr-namespace:System;assembly=mscorlib">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <DockPanel Margin="0,0,0,14">
+            <Button DockPanel.Dock="Right" Content="Ajouter un NAS" Style="{StaticResource PrimaryButton}" Command="{Binding AddProfileCommand}" VerticalAlignment="Top" />
+            <StackPanel>
+                <TextBlock Text="Mes NAS" Style="{StaticResource PageTitle}" />
+                <TextBlock Text="Quatre champs suffisent : un nom, l'adresse, le partage, puis une lettre. Le reste est replié dans Options." Style="{StaticResource Hint}" />
+            </StackPanel>
+        </DockPanel>
 
-        <!-- VOLET GAUCHE : LISTE DES PROFILS -->
-        <Border Grid.Column="0" Background="{DynamicResource CardBackgroundBrush}" 
-                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Margin="0,0,16,0" Padding="14">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                    <TextBlock Text="Profils enregistrés" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="Sélectionnez un profil pour l'éditer" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
-                </StackPanel>
-
-                <!-- Liste des profils -->
-                <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
-                         Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="Transparent" Padding="8,8" CornerRadius="6" Margin="0,0,0,4">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding ServerAddress, TargetNullValue='(Adresse non définie)'}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <Border Grid.Column="1" Background="#1A2563EB" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <TextBlock Text="Défaut" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
-                                    </Border>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <!-- Boutons d'ajout et d'import en bas du volet -->
-                <StackPanel Grid.Row="2" Margin="0,12,0,0">
-                    <Button Content="+ Nouveau profil" Height="34" Margin="0,0,0,6" Cursor="Hand"
-                            Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="12" FontWeight="SemiBold"
-                            Command="{Binding AddProfileCommand}">
-                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                    </Button>
-                    <Button Content="Importer .nasprofile" Height="30" Cursor="Hand"
-                            Background="Transparent" Foreground="{DynamicResource TextSecondaryBrush}"
-                            BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="11"
-                            Command="{Binding ImportProfileCommand}">
-                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- VOLET DROIT : ÉDITION DU PROFIL SÉLECTIONNÉ -->
-        <Border Grid.Column="1" Background="{DynamicResource CardBackgroundBrush}"
-                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
-            <Grid>
-                <!-- Si aucun profil sélectionné -->
-                <Border Background="Transparent">
-                    <Border.Style>
-                        <Style TargetType="Border">
+        <Border>
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasProfiles}" Value="True">
                             <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasSelectedProfile}" Value="False">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="Sélectionnez un profil ou cliquez sur « + Nouveau profil »." FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    </StackPanel>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="42" Height="42" CornerRadius="10" Background="{DynamicResource NavSelectedBrush}" Margin="0,0,12,0" VerticalAlignment="Top">
+                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-
-                <!-- Formulaire d'édition -->
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ScrollViewer.Style>
-                        <Style TargetType="ScrollViewer">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasSelectedProfile}" Value="False">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ScrollViewer.Style>
-
-                    <StackPanel Margin="0,0,10,0">
-                        <TextBlock Text="Paramètres du profil" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" />
-
-                        <!-- Nom du profil -->
-                        <TextBlock Text="Nom convivial du profil" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                        <TextBox Text="{Binding EditingProfile.Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,14" />
-
-                        <!-- Adresse du serveur -->
-                        <TextBlock Text="Adresse du serveur (IP ou nom d'hôte FQDN / NetBIOS)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                        <TextBox Text="{Binding EditingProfile.ServerAddress, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
-                        <TextBlock Text="Nom du profil : un libellé pour vous. Adresse : le nom ou l'adresse IP du serveur, sans \\. Partage : le nom du dossier réseau. Lettre : le lecteur à afficher dans Ce PC, par exemple Z:. Rien de tout cela n'est rempli à l'avance." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                            <Button Content="Tester l'accès au serveur" Height="32" Padding="12,0" Margin="0,0,8,0" Cursor="Hand"
-                                    Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
-                                    Command="{Binding OpenAccessHelpCommand}" />
-                            <Button Content="Créer un raccourci pour ce profil" Height="32" Padding="12,0" Cursor="Hand"
-                                    Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
-                                    Command="{Binding CreateShortcutCommand}" />
-                        </StackPanel>
-
-                        <!-- Option de repli -->
-                        <CheckBox Content="Attribuer automatiquement une lettre libre de secours si la lettre préférée est occupée" 
-                                  IsChecked="{Binding EditingProfile.AutoFallbackLetter}" Margin="0,0,0,8" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Text="Lettres de secours, dans l'ordre (facultatif). Exemple : ZYX. Laissez vide pour ne jamais remplacer la lettre choisie." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" TextWrapping="Wrap" />
-                        <TextBox Text="{Binding EditingProfile.FallbackLetterCandidates, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
-
-                        <!-- Section des partages -->
-                        <Border Background="{DynamicResource SidebarBackgroundBrush}" CornerRadius="8" Padding="14" Margin="0,10,0,16">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,8">
-                                    <TextBlock Text="Partages réseau associés" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                                    <Button Content="+ Ajouter un partage" HorizontalAlignment="Right" Padding="8,4" Cursor="Hand"
-                                            Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="11" FontWeight="SemiBold"
-                                            Command="{Binding AddShareCommand}">
-                                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4" /></Style></Button.Resources>
-                                    </Button>
-                                </Grid>
-
-                                <ItemsControl ItemsSource="{Binding EditingProfile.Shares}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto" />
-                                                        <RowDefinition Height="Auto" />
-                                                    </Grid.RowDefinitions>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="2*" />
-                                                        <ColumnDefinition Width="80" />
-                                                        <ColumnDefinition Width="2*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <!-- Nom du partage -->
-                                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                                        <TextBlock Text="Nom du partage" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBox Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
-                                                    </StackPanel>
-
-                                                    <!-- Lettre préférée -->
-                                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
-                                                        <TextBlock Text="Lettre" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBox Text="{Binding PreferredDriveLetter, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" HorizontalContentAlignment="Center" MaxLength="2" />
-                                                    </StackPanel>
-
-                                                    <!-- Description -->
-                                                    <StackPanel Grid.Column="2" Margin="0,0,8,0">
-                                                        <TextBlock Text="Description" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,0" />
-                                                    </StackPanel>
-
-                                                    <!-- Bouton Supprimer -->
-                                                    <Button Grid.Column="3" Content="✕" Width="28" Height="28" VerticalAlignment="Bottom" Cursor="Hand"
-                                                            Background="Transparent" Foreground="{DynamicResource ErrorBrush}" BorderThickness="0" FontSize="12" FontWeight="Bold"
-                                                            Command="{Binding DataContext.RemoveShareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}" ToolTip="Supprimer ce partage" />
-                                                    <CheckBox Grid.Row="1" Grid.ColumnSpan="3" Content="Ouvrir dans l'Explorateur après la connexion"
-                                                              IsChecked="{Binding OpenInExplorerOnConnect}" Margin="0,8,0,0" FontSize="11" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Barre de boutons d'action du profil -->
-                        <Grid Margin="0,6,0,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Button Content="Définir par défaut" Height="36" Margin="0,0,8,0" Padding="12,0" Cursor="Hand"
-                                        Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
-                                        Command="{Binding SetDefaultProfileCommand}">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                                </Button>
-                                <Button Content="Dupliquer" Height="36" Margin="0,0,8,0" Padding="12,0" Cursor="Hand"
-                                        Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
-                                        Command="{Binding DuplicateProfileCommand}">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                                </Button>
-                                <Button Content="Exporter .nasprofile" Height="36" Margin="0,0,8,0" Padding="12,0" Cursor="Hand"
-                                        Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" FontSize="12"
-                                        Command="{Binding ExportProfileCommand}">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                                </Button>
-                                <Button Content="Supprimer" Height="36" Padding="12,0" Cursor="Hand"
-                                        Background="Transparent" Foreground="{DynamicResource ErrorBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="1" FontSize="12"
-                                        Command="{Binding DeleteProfileCommand}">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                                </Button>
-                            </StackPanel>
-
-                            <Button Content="Enregistrer les modifications" Height="36" Padding="20,0" HorizontalAlignment="Right" Cursor="Hand"
-                                    Background="{DynamicResource AccentBrush}" Foreground="#FFFFFF" BorderThickness="0" FontSize="13" FontWeight="SemiBold"
-                                    Command="{Binding SaveProfileCommand}">
-                                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6" /></Style></Button.Resources>
-                            </Button>
-                        </Grid>
-                    </StackPanel>
-                </ScrollViewer>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="Aucun NAS pour l'instant. Ajoutez-en un avec le bouton en haut : le serveur, le partage, puis la lettre du lecteur." />
             </Grid>
         </Border>
-    </Grid>
-</UserControl>
 
+        <ItemsControl ItemsSource="{Binding Profiles}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Border Width="42" Height="42" CornerRadius="10" Background="{DynamicResource NavSelectedBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Modifier" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
+                                        Command="{Binding DataContext.SelectProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Ouvrir"
+                                        Command="{Binding DataContext.OpenProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="Supprimer" Style="{StaticResource DangerButton}" Margin="0"
+                                        Command="{Binding DataContext.DeleteProfileItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding ServerAddress, TargetNullValue='Adresse non indiquée'}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding PrimaryLocation}" Style="{StaticResource Hint}" Margin="0" />
+                                <TextBlock Text="NAS par défaut" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel>
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasSelectedProfile}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+
+            <TextBlock Text="{Binding EditingProfile.Name, StringFormat='Fiche : {0}'}" Style="{StaticResource SectionTitle}" />
+            <Border Background="{DynamicResource NavSelectedBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                <TextBlock Text="{Binding SetupGuide}" TextWrapping="Wrap" FontWeight="SemiBold" />
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Le NAS" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Nom" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding EditingProfile.Name, UpdateSourceTrigger=PropertyChanged}" Tag="Maison" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Adresse du NAS" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding EditingProfile.ServerAddress, UpdateSourceTrigger=PropertyChanged}" Tag="192.168.1.20" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Partage" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EditingProfile.Shares[0].ShareName, UpdateSourceTrigger=PropertyChanged}" Tag="home" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Lettre" Style="{StaticResource FieldLabel}" />
+                            <TextBox Text="{Binding EditingProfile.Shares[0].PreferredDriveLetter, UpdateSourceTrigger=PropertyChanged}" Tag="H" MaxLength="2" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Le mot de passe n'est jamais écrit dans la fiche. Il est redemandé à la connexion." Style="{StaticResource Hint}" />
+                    <CheckBox Content="Retenir le mot de passe dans Windows" IsChecked="{Binding EditingProfile.RememberPassword}" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Enregistrer ce NAS" Style="{StaticResource PrimaryButton}" Command="{Binding SaveProfileCommand}" />
+                        <Button Content="NAS par défaut" Command="{Binding SetDefaultProfileCommand}" />
+                        <Button Content="Dupliquer" Command="{Binding DuplicateProfileCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <Expander Header="Options" Style="{StaticResource CardExpander}">
+                <StackPanel>
+                    <TextBlock Text="Compte, affiché seulement pour ne pas le retaper. Il n'est pas obligatoire." Style="{StaticResource Hint}" />
+                    <TextBox Text="{Binding EditingProfile.RememberedUsername, UpdateSourceTrigger=PropertyChanged}" Tag="Mon compte" />
+                    <Button Content="Tester l'accès au serveur" Command="{Binding OpenAccessHelpCommand}" />
+                    <TextBlock Text="Par défaut, toute la racine du partage devient le lecteur." Style="{StaticResource Hint}" Margin="0,12,0,6" />
+                    <RadioButton GroupName="{Binding EditingProfile.Shares[0].Id}" Content="Tout le partage" IsChecked="{Binding EditingProfile.Shares[0].MountsWholeShare}" />
+                    <RadioButton GroupName="{Binding EditingProfile.Shares[0].Id}" Content="Seulement un dossier" IsChecked="{Binding EditingProfile.Shares[0].MountsFolder}" />
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EditingProfile.Shares[0].MountsFolder}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Dossier dans le partage" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding EditingProfile.Shares[0].FolderPath, UpdateSourceTrigger=PropertyChanged}" Tag="Documents" />
+                    </StackPanel>
+                    <TextBlock Text="Note, facultative" Style="{StaticResource FieldLabel}" />
+                    <TextBox Text="{Binding EditingProfile.Shares[0].Description, UpdateSourceTrigger=PropertyChanged}" />
+                    <CheckBox Content="Ouvrir l'Explorateur après la connexion" IsChecked="{Binding EditingProfile.Shares[0].OpenInExplorerOnConnect}" />
+                    <CheckBox Content="Prendre une autre lettre si celle-ci est occupée" IsChecked="{Binding EditingProfile.AutoFallbackLetter}" />
+                    <StackPanel>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EditingProfile.AutoFallbackLetter}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Lettres de secours, par exemple YXW" Style="{StaticResource FieldLabel}" />
+                        <TextBox Text="{Binding EditingProfile.FallbackLetterCandidates, UpdateSourceTrigger=PropertyChanged}" Tag="YXW" />
+                    </StackPanel>
+                    <TextBlock Text="Autres partages du même NAS" Style="{StaticResource SectionTitle}" Margin="0,12,0,6" />
+                    <Button Content="Ajouter un partage" Style="{StaticResource PrimaryButton}" Command="{Binding AddShareCommand}" />
+                    <ItemsControl ItemsSource="{Binding ExtraShares}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource InsetBackgroundBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="Partage" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding ShareName, UpdateSourceTrigger=PropertyChanged}" Tag="home" />
+                                        <TextBlock Text="Lettre" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding PreferredDriveLetter, UpdateSourceTrigger=PropertyChanged}" Tag="I" MaxLength="2" MaxWidth="72" HorizontalAlignment="Left" />
+                                        <RadioButton GroupName="{Binding Id}" Content="Tout le partage" IsChecked="{Binding MountsWholeShare}" />
+                                        <RadioButton GroupName="{Binding Id}" Content="Seulement un dossier" IsChecked="{Binding MountsFolder}" />
+                                        <StackPanel>
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding MountsFolder}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <TextBlock Text="Dossier" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Text="{Binding FolderPath, UpdateSourceTrigger=PropertyChanged}" Tag="Documents" />
+                                        </StackPanel>
+                                        <Button Content="Retirer ce partage" Style="{StaticResource DangerButton}"
+                                                Command="{Binding DataContext.RemoveShareCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Expander>
+
+            <Expander Header="Fichier et raccourcis" Style="{StaticResource CardExpander}">
+                <StackPanel>
+                    <TextBlock Text="Importer ajoute un NAS. Exporter enregistre celui qui est ouvert, sans mot de passe. Une sauvegarde copie tous les NAS de ce PC." Style="{StaticResource Hint}" />
+                    <WrapPanel>
+                        <Button Content="Importer" Style="{StaticResource PrimaryButton}" Command="{Binding ImportProfileCommand}" />
+                        <Button Content="Exporter" Command="{Binding ExportProfileCommand}" />
+                        <Button Content="Sauvegarder" Command="{Binding DataContext.SettingsVM.CreateBackupCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                        <Button Content="Ancienne configuration" Command="{Binding DataContext.SettingsVM.CheckMigrationCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding DataContext.SettingsVM.AvailableBackups, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,8,0,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4,0,0">
+                                    <Button DockPanel.Dock="Right" Content="Restaurer" Margin="8,0,0,0"
+                                            Command="{Binding DataContext.SettingsVM.RestoreBackupCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding FullPath}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" ToolTip="{Binding FullPath}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ContentControl Content="{Binding DataContext.ShortcutsVM, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

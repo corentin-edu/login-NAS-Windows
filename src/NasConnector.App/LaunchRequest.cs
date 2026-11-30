@@ -27,7 +27,7 @@ public sealed record LaunchRequest(Guid ProfileId, string Action)
             return false;
         }
 
-        if (action is not ("show" or "connect" or "shares"))
+        if (action is not ("show" or "connect" or "disconnect" or "folder" or "shares"))
         {
             action = "show";
         }

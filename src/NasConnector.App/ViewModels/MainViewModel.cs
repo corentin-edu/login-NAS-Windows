@@ -10,6 +10,7 @@ public enum NavigationSection
     Dashboard,
     Profiles,
     Diagnostics,
+    Shortcuts,
     Settings,
     Help,
     About
@@ -26,11 +27,13 @@ public class MainViewModel : ViewModelBase
     private NavigationSection _currentSection = NavigationSection.Dashboard;
     private object? _currentView;
     private readonly ActiveSessionState _sessionState = new();
-    private string _windowTitle = "NAS Connector";
+    private string _windowTitle = "NAS Gestionnaire";
+    private bool _openExplorerAfterConnect;
 
     public DashboardViewModel DashboardVM { get; }
     public ProfilesViewModel ProfilesVM { get; }
     public DiagnosticsViewModel DiagnosticsVM { get; }
+    public ShortcutsViewModel ShortcutsVM { get; }
     public SettingsViewModel SettingsVM { get; }
     public HelpViewModel HelpVM { get; }
     public AboutViewModel AboutVM { get; }
@@ -64,6 +67,22 @@ public class MainViewModel : ViewModelBase
     public RelayCommand<NavigationSection> NavigateCommand { get; }
     public RelayCommand RequestConnectCommand { get; }
     public AsyncRelayCommand RequestDisconnectCommand { get; }
+    public RelayCommand OpenFoldersCommand { get; }
+    public RelayCommand OpenActiveCommand { get; }
+    public RelayCommand<NasProfile> OpenProfileCommand { get; }
+    public RelayCommand AddNasCommand { get; }
+
+    public bool IsDarkMode
+    {
+        get => string.Equals(SettingsVM.SelectedTheme, "Dark", StringComparison.OrdinalIgnoreCase)
+            || (string.Equals(SettingsVM.SelectedTheme, "System", StringComparison.OrdinalIgnoreCase) && Services.ThemeManager.IsSystemInDarkMode());
+        set
+        {
+            SettingsVM.SelectedTheme = value ? "Dark" : "Light";
+            OnPropertyChanged();
+            _ = SettingsVM.SaveQuietlyAsync();
+        }
+    }
 
     public event Action<ConnectDialogViewModel>? ShowConnectDialogRequested;
     public event Action<MigrationViewModel>? ShowMigrationDialogRequested;
@@ -90,17 +109,52 @@ public class MainViewModel : ViewModelBase
         DashboardVM.BindSession(_sessionState);
         ProfilesVM = new ProfilesViewModel(profileRepository, diagnosticService, smbService, logger);
         DiagnosticsVM = new DiagnosticsViewModel(diagnosticService, profileRepository, logger);
+        ShortcutsVM = new ShortcutsViewModel(profileRepository);
         SettingsVM = new SettingsViewModel(profileRepository, migrationService, updateCatalog, logger);
         HelpVM = new HelpViewModel();
         AboutVM = new AboutViewModel(logger);
 
         NavigateCommand = new RelayCommand<NavigationSection>(sec => CurrentSection = sec);
-        RequestConnectCommand = new RelayCommand(OpenConnectDialog);
-        RequestDisconnectCommand = new AsyncRelayCommand(ExecuteDisconnectAsync);
+        RequestConnectCommand = new RelayCommand(OpenConnectDialog, () => DashboardVM.HasProfile && !DashboardVM.IsConnected);
+        RequestDisconnectCommand = new AsyncRelayCommand(ExecuteDisconnectAsync, () => DashboardVM.IsConnected);
+        OpenFoldersCommand = new RelayCommand(OpenMountedFolders, () => DashboardVM.IsConnected);
+        OpenActiveCommand = new RelayCommand(OpenActiveLocation);
+        OpenProfileCommand = new RelayCommand<NasProfile>(profile =>
+        {
+            if (profile == null)
+            {
+                return;
+            }
 
-        DashboardVM.DriveStateChanged += () => TrayMenuUpdateRequested?.Invoke();
-        ProfilesVM.ProfileSaved += OnProfileSaved;
+            DashboardVM.ActiveProfile = profile;
+            ProfilesVM.SelectedProfile = profile;
+            OpenActiveLocation();
+        });
+        AddNasCommand = new RelayCommand(() =>
+        {
+            CurrentSection = NavigationSection.Profiles;
+            ProfilesVM.AddProfileCommand.Execute(null);
+        });
+        SettingsVM.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SettingsViewModel.SelectedTheme))
+            {
+                OnPropertyChanged(nameof(IsDarkMode));
+            }
+        };
+
+        DashboardVM.DriveStateChanged += () =>
+        {
+            TrayMenuUpdateRequested?.Invoke();
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        };
+        ProfilesVM.ProfileSaved += profile =>
+        {
+            OnProfileSaved(profile);
+            _ = ShortcutsVM.EnsureDefaultsAsync();
+        };
         SettingsVM.RequestMigrationDialog += OpenMigrationDialog;
+        SettingsVM.ProfilesRestored += () => _ = ReloadProfilesAfterRestoreAsync();
         SettingsVM.SettingsSaved += () => _ = DashboardVM.RefreshServerStatusAsync();
 
         UpdateCurrentView();
@@ -116,7 +170,7 @@ public class MainViewModel : ViewModelBase
             launched = ProfilesVM.Profiles.FirstOrDefault(profile => profile.Id == launch.ProfileId);
             if (launched == null)
             {
-                MessageBox.Show(
+                AppDialog.Show(
                     "Le raccourci désigne un profil qui n'existe plus. Le profil actif n'a pas été modifié.",
                     "Profil introuvable",
                     MessageBoxButton.OK,
@@ -124,8 +178,11 @@ public class MainViewModel : ViewModelBase
             }
         }
 
+        await ShortcutsVM.LoadAsync();
+        await ShortcutsVM.EnsureDefaultsAsync();
         await DashboardVM.InitializeAsync(launched ?? ProfilesVM.SelectedProfile);
         await DiagnosticsVM.InitializeAsync(DashboardVM.ActiveProfile?.ServerAddress);
+        await SettingsVM.CheckForUpdatesQuietlyAsync();
         if (launched != null && launch != null)
         {
             ApplyLaunchAction(launch.Action, launched);
@@ -142,6 +199,7 @@ public class MainViewModel : ViewModelBase
             NavigationSection.Dashboard => DashboardVM,
             NavigationSection.Profiles => ProfilesVM,
             NavigationSection.Diagnostics => DiagnosticsVM,
+            NavigationSection.Shortcuts => ShortcutsVM,
             NavigationSection.Settings => SettingsVM,
             NavigationSection.Help => HelpVM,
             NavigationSection.About => AboutVM,
@@ -158,7 +216,13 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        if (string.Equals(action, "shares", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(action, "disconnect", StringComparison.OrdinalIgnoreCase))
+        {
+            _ = ExecuteDisconnectAsync();
+            return;
+        }
+
+        if (action.Equals("shares", StringComparison.OrdinalIgnoreCase) || action.Equals("folder", StringComparison.OrdinalIgnoreCase))
         {
             OpenSharesMarkedByProfile();
         }
@@ -173,11 +237,63 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    public void OpenMountedFolders()
+    {
+        var mounted = DashboardVM.DriveCards
+            .Where(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter))
+            .ToList();
+        if (mounted.Count == 0)
+        {
+            return;
+        }
+
+        foreach (DriveCardViewModel card in mounted)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", card.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
+            }
+        }
+    }
+
+    public void OpenActiveLocation()
+    {
+        if (DashboardVM.ActiveProfile == null)
+        {
+            CurrentSection = NavigationSection.Profiles;
+            ProfilesVM.AddProfileCommand.Execute(null);
+            return;
+        }
+
+        DriveCardViewModel? mounted = DashboardVM.DriveCards.FirstOrDefault(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
+        if (mounted != null)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", mounted.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
+            }
+
+            return;
+        }
+
+        _openExplorerAfterConnect = false;
+        OpenConnectDialog();
+    }
+
     public void OpenConnectDialog()
     {
         if (DashboardVM.ActiveProfile == null)
         {
-            MessageBox.Show("Veuillez d'abord créer ou sélectionner un profil NAS dans la section Profils.", "Aucun profil", MessageBoxButton.OK, MessageBoxImage.Information);
+            _openExplorerAfterConnect = false;
+            AppDialog.Show("Veuillez d'abord créer ou sélectionner un profil NAS dans la section Profils.", "Aucun profil", MessageBoxButton.OK, MessageBoxImage.Information);
             CurrentSection = NavigationSection.Profiles;
             return;
         }
@@ -191,6 +307,11 @@ public class MainViewModel : ViewModelBase
 
         dialogVm.RequestClose += (success) =>
         {
+            if (!success)
+            {
+                _openExplorerAfterConnect = false;
+            }
+
             if (success && DashboardVM.ActiveProfile != null)
             {
                 _sessionState.ProfileId = DashboardVM.ActiveProfile.Id;
@@ -215,7 +336,7 @@ public class MainViewModel : ViewModelBase
     {
         if (DashboardVM.ActiveProfile == null) return;
 
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Déconnecter les lecteurs qui correspondent exactement aux partages du profil « {DashboardVM.ActiveProfile.Name} » ?\n\nLes autres connexions SMB et les disques locaux restent en place. Aucun fichier du NAS n'est supprimé.",
             "Confirmer la déconnexion",
             MessageBoxButton.YesNo,
@@ -234,7 +355,7 @@ public class MainViewModel : ViewModelBase
         }
         else
         {
-            var confirmForce = MessageBox.Show(
+            var confirmForce = AppDialog.Show(
                 $"{result.Message}\n\nSouhaitez-vous forcer la déconnexion des lecteurs de ce profil ? Les modifications non enregistrées pourraient être perdues. Les autres lecteurs ne sont pas concernés.",
                 "Fichiers ouverts",
                 MessageBoxButton.YesNo,
@@ -250,7 +371,7 @@ public class MainViewModel : ViewModelBase
                 else
                 {
                     await DashboardVM.UpdateDriveCardsAsync();
-                    MessageBox.Show("Certains lecteurs du profil n'ont pas pu être déconnectés. Les lecteurs qui ne correspondent pas au profil ont été laissés intacts.", "Déconnexion incomplète", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    AppDialog.Show("Certains lecteurs du profil n'ont pas pu être déconnectés. Les lecteurs qui ne correspondent pas au profil ont été laissés intacts.", "Déconnexion incomplète", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
         }
@@ -260,6 +381,22 @@ public class MainViewModel : ViewModelBase
     {
         await DashboardVM.UpdateDriveCardsAsync();
         OpenSharesMarkedByProfile();
+        if (_openExplorerAfterConnect)
+        {
+            _openExplorerAfterConnect = false;
+            string? letter = _sessionState.EffectiveDriveLetters.Values.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(letter))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
+                }
+            }
+        }
         await NotifyAsync("NAS Connector", "Connexion terminée. Les lecteurs du profil sont disponibles.");
     }
 
@@ -267,7 +404,7 @@ public class MainViewModel : ViewModelBase
     {
         _sessionState.Reset();
         await DashboardVM.UpdateDriveCardsAsync();
-        MessageBox.Show(message, "Déconnexion", MessageBoxButton.OK, MessageBoxImage.Information);
+        AppDialog.Show(message, "Déconnexion", MessageBoxButton.OK, MessageBoxImage.Information);
         await NotifyAsync("NAS Connector", message);
     }
 
@@ -332,6 +469,13 @@ public class MainViewModel : ViewModelBase
             }
         }
         catch { }
+    }
+
+    private async Task ReloadProfilesAfterRestoreAsync()
+    {
+        await ProfilesVM.LoadProfilesAsync();
+        await ShortcutsVM.LoadAsync();
+        await DashboardVM.InitializeAsync(ProfilesVM.SelectedProfile);
     }
 
     public void OpenMigrationDialog()

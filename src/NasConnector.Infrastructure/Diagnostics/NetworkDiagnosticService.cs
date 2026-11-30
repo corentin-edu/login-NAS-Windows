@@ -63,12 +63,11 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
 
             if (upInterfaces.Count > 0)
             {
-                var names = string.Join(", ", upInterfaces.Select(i => $"{i.Name} ({i.NetworkInterfaceType})"));
                 report.Items.Add(new DiagnosticItem
                 {
                     Category = "Réseau Local",
-                    Title = "Interface(s) réseau active(s)",
-                    Details = names,
+                    Title = "Réseau local",
+                    Details = "Connexion active.",
                     Severity = DiagnosticSeverity.Success,
                     DurationMs = sw.ElapsedMilliseconds
                 });
@@ -78,20 +77,20 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
                 report.Items.Add(new DiagnosticItem
                 {
                     Category = "Réseau Local",
-                    Title = "Aucune interface réseau active",
-                    Details = "Vérifiez votre câble réseau Ethernet ou votre connexion Wi-Fi.",
+                    Title = "Réseau local",
+                    Details = "Aucune connexion active.",
                     Severity = DiagnosticSeverity.Error,
                     DurationMs = sw.ElapsedMilliseconds
                 });
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             report.Items.Add(new DiagnosticItem
             {
                 Category = "Réseau Local",
-                Title = "Impossible d'énumérer les cartes réseau",
-                Details = ex.Message,
+                Title = "Réseau local",
+                Details = "Lecture impossible.",
                 Severity = DiagnosticSeverity.Warning,
                 DurationMs = sw.ElapsedMilliseconds
             });
@@ -109,8 +108,8 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
                     report.Items.Add(new DiagnosticItem
                     {
                         Category = "Résolution",
-                        Title = $"Adresse IP directe spécifiée ({srv})",
-                        Details = "Aucune résolution DNS requise.",
+                        Title = "Adresse",
+                        Details = srv,
                         Severity = DiagnosticSeverity.Success,
                         DurationMs = sw.ElapsedMilliseconds
                     });
@@ -122,20 +121,20 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
                     report.Items.Add(new DiagnosticItem
                     {
                         Category = "Résolution",
-                        Title = $"Nom d'hôte résolu ({srv})",
-                        Details = $"Adresse(s) IP associée(s) : {ips}",
+                        Title = "Adresse",
+                        Details = ips,
                         Severity = DiagnosticSeverity.Success,
                         DurationMs = sw.ElapsedMilliseconds
                     });
                 }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 report.Items.Add(new DiagnosticItem
                 {
                     Category = "Résolution",
-                    Title = $"Échec de résolution du nom ({srv})",
-                    Details = $"Vérifiez l'orthographe du nom ou utilisez directement l'adresse IP du NAS ({ex.Message}).",
+                    Title = "Adresse",
+                    Details = "Nom introuvable.",
                     Severity = DiagnosticSeverity.Error,
                     DurationMs = sw.ElapsedMilliseconds
                 });
@@ -149,8 +148,8 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
                 report.Items.Add(new DiagnosticItem
                 {
                     Category = "Service SMB",
-                    Title = $"Serveur NAS joignable ({srv}:445)",
-                    Details = $"Le port de partage de fichiers SMB est ouvert et a répondu en {sw.ElapsedMilliseconds} ms.",
+                    Title = "Partage de fichiers",
+                    Details = "Le NAS répond.",
                     Severity = DiagnosticSeverity.Success,
                     DurationMs = sw.ElapsedMilliseconds
                 });
@@ -160,8 +159,8 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
                 report.Items.Add(new DiagnosticItem
                 {
                     Category = "Service SMB",
-                    Title = $"Serveur NAS injoignable ({srv}:445)",
-                    Details = "Le port SMB 445 ne répond pas. Le NAS est peut-être éteint, déconnecté ou bloqué par un pare-feu.",
+                    Title = "Partage de fichiers",
+                    Details = "Le NAS ne répond pas.",
                     Severity = DiagnosticSeverity.Error,
                     DurationMs = sw.ElapsedMilliseconds
                 });
@@ -172,38 +171,34 @@ public class NetworkDiagnosticService : INetworkDiagnosticService
         sw.Restart();
         try
         {
-            var used = _smbService.GetUsedDriveLetters();
-            var detailsList = new List<string>();
-
-            foreach (var letter in used)
+            var networkDrives = new List<string>();
+            foreach (var letter in _smbService.GetUsedDriveLetters())
             {
                 if (_smbService.IsLocalDrive(letter))
                 {
-                    detailsList.Add($"{letter} [Disque local]");
+                    continue;
                 }
-                else
-                {
-                    string? remote = _smbService.GetRemotePathForDrive(letter);
-                    detailsList.Add($"{letter} -> {(remote ?? "Lecteur réseau inconnu")}");
-                }
+
+                string? remote = _smbService.GetRemotePathForDrive(letter);
+                networkDrives.Add(string.IsNullOrWhiteSpace(remote) ? letter : $"{letter} → {remote}");
             }
 
             report.Items.Add(new DiagnosticItem
             {
                 Category = "Lecteurs",
-                Title = $"{used.Count} lettre(s) de lecteur actuellement occupée(s)",
-                Details = string.Join(" | ", detailsList),
+                Title = "Lecteurs réseau",
+                Details = networkDrives.Count == 0 ? "Aucun." : string.Join(", ", networkDrives),
                 Severity = DiagnosticSeverity.Info,
                 DurationMs = sw.ElapsedMilliseconds
             });
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             report.Items.Add(new DiagnosticItem
             {
                 Category = "Lecteurs",
-                Title = "Erreur d'analyse des lecteurs",
-                Details = ex.Message,
+                Title = "Lecteurs réseau",
+                Details = "Lecture impossible.",
                 Severity = DiagnosticSeverity.Warning,
                 DurationMs = sw.ElapsedMilliseconds
             });

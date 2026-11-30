@@ -7,6 +7,16 @@ namespace NasConnector.Core.Services;
 /// </summary>
 public interface IProfileRepository
 {
+    /// <summary>
+    /// Vrai si le dernier chargement des profils a échoué : toute sauvegarde est alors refusée.
+    /// </summary>
+    bool ProfilesLoadFailed { get; }
+
+    /// <summary>
+    /// Vrai si le dernier chargement des paramètres a échoué : toute sauvegarde est alors refusée.
+    /// </summary>
+    bool SettingsLoadFailed { get; }
+
     Task<List<NasProfile>> LoadProfilesAsync();
     Task SaveProfilesAsync(IEnumerable<NasProfile> profiles);
 

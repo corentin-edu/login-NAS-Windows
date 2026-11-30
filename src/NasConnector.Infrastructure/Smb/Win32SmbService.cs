@@ -121,7 +121,7 @@ public class Win32SmbService : ISmbService
                     return result;
                 }
 
-                string targetUnc = ShareConnectionGuard.BuildUncPath(srv, share.ShareName);
+                string targetUnc = ShareConnectionGuard.BuildUncPath(srv, share);
 
                 // La lettre est-elle déjà prise ?
                 if (usedLetters.Contains(pref, StringComparer.OrdinalIgnoreCase))
@@ -185,7 +185,7 @@ public class Win32SmbService : ISmbService
                         return result;
                     }
 
-                    string remoteUnc = ShareConnectionGuard.BuildUncPath(srv, share.ShareName);
+                    string remoteUnc = ShareConnectionGuard.BuildUncPath(srv, share);
 
                     // Vérifier si déjà prêt
                     string? currentRemote = GetRemotePathForDrive(driveLetter);

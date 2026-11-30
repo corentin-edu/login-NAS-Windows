@@ -13,18 +13,21 @@ Pour compiler la solution à partir des sources :
     ```text
     winget install Microsoft.DotNet.SDK.10
     ```
-- **Optionnel (pour l'installateur Windows) :** **Inno Setup 6** (pour compiler le script `packaging/InnoSetup/NasConnector-Setup.iss`).
+- L'installateur est le projet C# `packaging/NasConnector.Setup`. Aucun autre outil d'installation n'est nécessaire.
 
 ---
 
 ## 2. Structure de la solution
 
-La solution Visual Studio `NasConnector.sln` regroupe 5 projets :
+La solution Visual Studio `NasConnector.sln` regroupe les projets de l'application et son installateur :
 - `src/NasConnector.Core` : Modèles de données, contrats de service et utilitaires réseau (zéro dépendance externe).
 - `src/NasConnector.Infrastructure` : Accès système Win32 (`mpr.dll`, `advapi32.dll`, `kernel32.dll`), stockage JSON et diagnostics.
 - `src/NasConnector.App` : Application de bureau WPF (MVVM, thèmes Clair/Sombre/Système, zone de notification).
+- `packaging/NasConnector.Setup` : l'unique programme `NASConnector-Setup.exe`.
 - `tests/NasConnector.Core.Tests` : Tests unitaires en mémoire (règles de validation, sérialisation, masquage des logs).
 - `tests/NasConnector.Infrastructure.Tests` : Tests d'intégration locaux isolés (migration, Credential Manager temporaire).
+
+Le dossier `Backup/` conserve les anciens scripts `.ps1` et les documents d'archive. Il ne fait pas partie de la solution.
 
 ---
 
@@ -62,18 +65,19 @@ dotnet publish src/NasConnector.App/NasConnector.App.csproj -c Release -r win-x6
 
 ## 5. Publication et installateur
 
-La commande suivante appelle `dotnet`. Elle ne passe par aucun script PowerShell. `-Confirm` est obligatoire : sans lui, rien n'est publié. Avec lui, le dossier `publish\win-x64` est d'abord affiché, puis remplacé seulement s'il contient déjà `NASConnector.exe`.
+L'application publiée se trouve dans `publish\win-x64\NASConnector.exe`. Elle contient le runtime .NET. La commande suivante appelle `dotnet`, affiche le dossier existant, puis le remplace seulement s'il contient déjà `NASConnector.exe`. `-Confirm` est obligatoire.
 
 ```text
 packaging\build-and-publish.cmd -Confirm
 ```
 
-La commande produit un seul programme : `packaging\output\NASConnector-Setup.exe`.
+L'installateur à distribuer est le paquet Windows Installer `packaging\msi\fr-FR\NASConnector-Setup.msi`. WiX 6 le construit à partir de l'exécutable déjà publié. Cette commande ne supprime aucun ancien installateur.
 
-- Sans installation : l'assistant installe l'application, crée le raccourci du menu Démarrer et propose celui du Bureau.
-- Si une version plus ancienne est déjà inscrite : le même fichier le détecte et propose la mise à jour. Les profils ne sont pas touchés.
-- Si la même version est déjà inscrite : il propose de modifier, réparer ou désinstaller.
-- Windows appelle ce même fichier depuis Applications installées, avec `--uninstall` ou `--maintenance`. La case de suppression des profils n'est pas cochée.
+```text
+packaging\WiX\build-msi.cmd
+```
 
-L'installation copie aussi ce fichier dans le dossier du programme, pour que la désinstallation reste disponible après la suppression du téléchargement. Le raccourci du menu Démarrer ouvre `NASConnector.exe`. Aucun script n'est copié.
+L'assistant demande la bienvenue, vérifie Windows et l'architecture x64, puis propose l'installation pour l'utilisateur courant ou pour tous les utilisateurs. Si une installation existe déjà, elle est mise à jour à son emplacement : une copie « pour moi » et une copie « pour tous » ne sont pas créées ensemble. Le menu Démarrer est toujours ajouté. Une question à part demande le raccourci du Bureau, qui n'est pas coché au départ. L'adresse GitHub de vérification n'est pas encore renseignée : aucune requête n'est envoyée. Le paquet s'inscrit dans les applications Windows. Modifier et Réparer sont ceux de Windows Installer. À la désinstallation interactive, une question demande si les profils locaux doivent être effacés. Sans réponse, ils restent.
+
+Le projet `packaging\NasConnector.Setup` et le fichier `packaging\output\NASConnector-Setup.exe` restent l'ancien installateur. Ils ne sont pas effacés.
 

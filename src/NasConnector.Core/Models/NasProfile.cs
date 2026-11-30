@@ -9,7 +9,7 @@ public class NasProfile
     public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
-    /// Nom convivial du profil (ex. "NAS École", "Serveur Stage", "NAS Domicile").
+    /// Nom convivial du profil, choisi par l'utilisateur.
     /// </summary>
     public string Name { get; set; } = string.Empty;
 
@@ -24,6 +24,12 @@ public class NasProfile
     public string RememberedUsername { get; set; } = string.Empty;
 
     /// <summary>
+    /// Si vrai, le mot de passe peut être conservé dans le Gestionnaire d'identifiants Windows. Il n'est jamais écrit dans le profil.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonPropertyName("RememberCredential")]
+    public bool RememberPassword { get; set; }
+
+    /// <summary>
     /// Indique si ce profil est le profil actif sélectionné par défaut.
     /// </summary>
     public bool IsDefault { get; set; } = false;
@@ -32,6 +38,22 @@ public class NasProfile
     /// Liste personnalisée des partages associés à ce profil.
     /// </summary>
     public List<ShareMapping> Shares { get; set; } = new();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PrimaryLocation
+    {
+        get
+        {
+            ShareMapping? share = Shares.FirstOrDefault();
+            if (share == null || string.IsNullOrWhiteSpace(ServerAddress))
+            {
+                return "Partage non indiqué";
+            }
+
+            string path = Utilities.ShareConnectionGuard.BuildUncPath(ServerAddress, share);
+            return path.Length == 0 ? "Partage non indiqué" : path;
+        }
+    }
 
     /// <summary>
     /// Si vrai, alloue automatiquement une lettre libre si la lettre préférée est occupée par un disque local.
@@ -64,6 +86,7 @@ public class NasProfile
             Name = this.Name,
             ServerAddress = this.ServerAddress,
             RememberedUsername = this.RememberedUsername,
+            RememberPassword = this.RememberPassword,
             IsDefault = this.IsDefault,
             AutoFallbackLetter = this.AutoFallbackLetter,
             FallbackLetterCandidates = this.FallbackLetterCandidates,

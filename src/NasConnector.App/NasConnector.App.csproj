@@ -15,11 +15,14 @@
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
+    <Using Include="NasConnector.App" />
   </ItemGroup>
 
   <ItemGroup>
     <None Remove="Assets\nas-connector.ico" />
+    <None Remove="Assets\logo-nas.png" />
     <Resource Include="Assets\nas-connector.ico" />
+    <Resource Include="Assets\logo-nas.png" />
   </ItemGroup>
 
   <ItemGroup>

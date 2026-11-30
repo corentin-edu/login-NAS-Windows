@@ -90,6 +90,20 @@ public class NetworkTimeoutPolicyTests
     }
 
     [TestMethod]
+    public void BuildUncPath_AppendsAFolderInsideTheShare()
+    {
+        var share = new ShareMapping { ShareName = "documents", MountMode = "Folder", FolderPath = @"Travail\2026" };
+        Assert.AreEqual(@"\\nas.local\documents\Travail\2026", ShareConnectionGuard.BuildUncPath("nas.local", share));
+
+        share.FolderPath = @"..\secret";
+        Assert.AreEqual(@"\\nas.local\documents", ShareConnectionGuard.BuildUncPath("nas.local", share));
+
+        share.MountMode = "Share";
+        share.FolderPath = "Travail";
+        Assert.AreEqual(@"\\nas.local\documents", ShareConnectionGuard.BuildUncPath("nas.local", share));
+    }
+
+    [TestMethod]
     public void Clamp_KeepsAUserValueInsideTheSupportedRange()
     {
         Assert.AreEqual(200, NetworkTimeoutPolicy.Clamp(50));

@@ -106,7 +106,7 @@ public class MigrationViewModel : ViewModelBase
             bool success = await _migrationService.ApplyMigrationAsync(InspectionResult, CreateBackup);
             if (success)
             {
-                MessageBox.Show(
+                AppDialog.Show(
                     $"{DetectedProfiles.Count} profil(s) ont été importés avec succès dans NAS Connector.",
                     "Migration réussie",
                     MessageBoxButton.OK,
@@ -115,7 +115,7 @@ public class MigrationViewModel : ViewModelBase
             }
             else
             {
-                MessageBox.Show("La migration a rencontré une erreur. Consultez le journal des événements.", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show("La migration a rencontré une erreur. Consultez le journal des événements.", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         finally

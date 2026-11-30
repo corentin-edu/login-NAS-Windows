@@ -32,7 +32,7 @@ public class TrayIconManager : IDisposable
 
         _notifyIcon = new NotifyIcon
         {
-            Text = "NAS Connector",
+            Text = "NAS Gestionnaire",
             Visible = true,
             Icon = icon
         };
@@ -46,7 +46,7 @@ public class TrayIconManager : IDisposable
     {
         var menu = new ContextMenuStrip();
 
-        var titleItem = new ToolStripMenuItem(string.IsNullOrWhiteSpace(activeProfileName) ? "NAS Connector" : $"NAS Connector - {activeProfileName}")
+        var titleItem = new ToolStripMenuItem(string.IsNullOrWhiteSpace(activeProfileName) ? "NAS Gestionnaire" : $"NAS Gestionnaire - {activeProfileName}")
         {
             Font = new Font(menu.Font, System.Drawing.FontStyle.Bold)
         };

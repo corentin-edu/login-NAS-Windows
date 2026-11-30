@@ -11,6 +11,8 @@ public class JsonProfileRepository : IProfileRepository
     private readonly string _settingsPath;
     private readonly string _backupsDirectory;
     private readonly ILoggerService _logger;
+    private bool _profilesLoadFailed;
+    private bool _settingsLoadFailed;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -18,6 +20,10 @@ public class JsonProfileRepository : IProfileRepository
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNameCaseInsensitive = true
     };
+
+    public bool ProfilesLoadFailed => _profilesLoadFailed;
+
+    public bool SettingsLoadFailed => _settingsLoadFailed;
 
     public JsonProfileRepository(ILoggerService logger, string? customDirectory = null)
     {
@@ -47,29 +53,39 @@ public class JsonProfileRepository : IProfileRepository
         {
             if (!File.Exists(_profilesPath))
             {
+                _profilesLoadFailed = false;
                 return new List<NasProfile>();
             }
 
-            string json = await File.ReadAllTextAsync(_profilesPath);
+            string json = await LocalStoreProtection.ReadJsonAsync(_profilesPath);
             var profiles = JsonSerializer.Deserialize<List<NasProfile>>(json, JsonOptions);
+            _profilesLoadFailed = false;
             return profiles ?? new List<NasProfile>();
         }
         catch (Exception ex)
         {
-            _logger.Error("Erreur lors du chargement des profils JSON.", ex);
+            _profilesLoadFailed = true;
+            _logger.Error("Erreur lors du chargement des profils JSON. Aucune réécriture du fichier.", ex);
             return new List<NasProfile>();
         }
     }
 
     public async Task SaveProfilesAsync(IEnumerable<NasProfile> profiles)
     {
+        if (_profilesLoadFailed)
+        {
+            throw new LocalStoreWriteBlockedException(
+                "Enregistrement des profils refusé : le fichier local n'a pas pu être relu. Les données existantes n'ont pas été modifiées.");
+        }
+
         try
         {
             string json = JsonSerializer.Serialize(profiles, JsonOptions);
-            await File.WriteAllTextAsync(_profilesPath, json);
+            await LocalStoreProtection.WriteJsonAsync(_profilesPath, json);
+            _profilesLoadFailed = false;
             _logger.Info("Profils enregistrés avec succès.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not LocalStoreWriteBlockedException)
         {
             _logger.Error("Erreur lors de l'enregistrement des profils.", ex);
             throw;
@@ -78,36 +94,47 @@ public class JsonProfileRepository : IProfileRepository
 
     public async Task<AppSettings> LoadSettingsAsync()
     {
+        if (!File.Exists(_settingsPath))
+        {
+            // Fichier absent : création initiale autorisée (pas d'écrasement de données).
+            _settingsLoadFailed = false;
+            var defaultSettings = new AppSettings();
+            await SaveSettingsAsync(defaultSettings);
+            return defaultSettings;
+        }
+
         try
         {
-            if (!File.Exists(_settingsPath))
-            {
-                var defaultSettings = new AppSettings();
-                await SaveSettingsAsync(defaultSettings);
-                return defaultSettings;
-            }
-
-            string json = await File.ReadAllTextAsync(_settingsPath);
+            string json = await LocalStoreProtection.ReadJsonAsync(_settingsPath);
             var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+            _settingsLoadFailed = false;
             return settings ?? new AppSettings();
         }
         catch (Exception ex)
         {
-            _logger.Error("Erreur lors du chargement des paramètres.", ex);
+            _settingsLoadFailed = true;
+            _logger.Error("Erreur lors du chargement des paramètres. Aucune réécriture du fichier.", ex);
             return new AppSettings();
         }
     }
 
     public async Task SaveSettingsAsync(AppSettings settings)
     {
+        if (_settingsLoadFailed)
+        {
+            throw new LocalStoreWriteBlockedException(
+                "Enregistrement des paramètres refusé : le fichier local n'a pas pu être relu. Les données existantes n'ont pas été modifiées.");
+        }
+
         try
         {
             settings.LastModifiedAt = DateTime.UtcNow;
             string json = JsonSerializer.Serialize(settings, JsonOptions);
-            await File.WriteAllTextAsync(_settingsPath, json);
+            await LocalStoreProtection.WriteJsonAsync(_settingsPath, json);
+            _settingsLoadFailed = false;
             _logger.Info("Paramètres enregistrés avec succès.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not LocalStoreWriteBlockedException)
         {
             _logger.Error("Erreur lors de l'enregistrement des paramètres.", ex);
             throw;
@@ -179,7 +206,8 @@ public class JsonProfileRepository : IProfileRepository
         }
 
         await Task.Run(() => File.Copy(backupFilePath, _profilesPath, overwrite: true));
+        // Le fichier a été remplacé : un prochain chargement décidera s'il est lisible.
+        _profilesLoadFailed = false;
         _logger.Info($"Sauvegarde restaurée depuis {backupFilePath}");
     }
 }
-

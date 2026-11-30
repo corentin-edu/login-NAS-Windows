@@ -37,10 +37,94 @@ public class ProfilesViewModel : ViewModelBase
     public NasProfile? EditingProfile
     {
         get => _editingProfile;
-        set => SetProperty(ref _editingProfile, value);
+        set
+        {
+            if (SetProperty(ref _editingProfile, value))
+            {
+                RefreshExtraShares();
+            }
+        }
+    }
+
+    public ObservableCollection<ShareMapping> ExtraShares { get; } = new();
+
+    private void RefreshExtraShares()
+    {
+        ExtraShares.Clear();
+        if (EditingProfile == null)
+        {
+            return;
+        }
+
+        for (int i = 1; i < EditingProfile.Shares.Count; i++)
+        {
+            ExtraShares.Add(EditingProfile.Shares[i]);
+        }
     }
 
     public bool HasSelectedProfile => SelectedProfile != null;
+    public bool HasProfiles => Profiles.Count > 0;
+
+    private string _setupGuide = "Ouvrez un NAS, ou ajoutez-en un.";
+    public string SetupGuide
+    {
+        get => _setupGuide;
+        private set => SetProperty(ref _setupGuide, value);
+    }
+
+    private bool _connectionReady;
+    public bool ConnectionReady
+    {
+        get => _connectionReady;
+        private set => SetProperty(ref _connectionReady, value);
+    }
+
+    private bool _sharesReady;
+    public bool SharesReady
+    {
+        get => _sharesReady;
+        private set => SetProperty(ref _sharesReady, value);
+    }
+
+    public void RefreshGuide()
+    {
+        NasProfile? profile = EditingProfile;
+        if (profile == null)
+        {
+            SetupGuide = "Ouvrez un NAS, ou ajoutez-en un.";
+            ConnectionReady = false;
+            SharesReady = false;
+            return;
+        }
+
+        bool nameReady = !string.IsNullOrWhiteSpace(profile.Name);
+        bool serverReady = !string.IsNullOrWhiteSpace(profile.ServerAddress);
+        ConnectionReady = nameReady && serverReady;
+        SharesReady = profile.Shares.Count > 0 && profile.Shares.All(share =>
+            !string.IsNullOrWhiteSpace(share.ShareName)
+            && DriveLetterHelper.IsValidDriveLetter(share.PreferredDriveLetter));
+
+        if (!nameReady)
+        {
+            SetupGuide = "Étape 1 — donnez un nom, celui qui apparaîtra dans la liste.";
+        }
+        else if (!serverReady)
+        {
+            SetupGuide = "Étape 1 — indiquez l'adresse du NAS, sans \\\\.";
+        }
+        else if (profile.Shares.Count == 0 || profile.Shares.Any(share => string.IsNullOrWhiteSpace(share.ShareName)))
+        {
+            SetupGuide = "Étape 2 — indiquez le nom du partage publié par le NAS, par exemple home.";
+        }
+        else if (!SharesReady)
+        {
+            SetupGuide = "Étape 2 — indiquez une lettre de lecteur, par exemple H.";
+        }
+        else
+        {
+            SetupGuide = "La fiche est complète. Enregistrez-la : rien n'est conservé avant.";
+        }
+    }
 
     public bool IsEditing
     {
@@ -59,6 +143,8 @@ public class ProfilesViewModel : ViewModelBase
     public AsyncRelayCommand ImportProfileCommand { get; }
     public RelayCommand OpenAccessHelpCommand { get; }
     public RelayCommand CreateShortcutCommand { get; }
+    public RelayCommand<NasProfile> DeleteProfileItemCommand { get; }
+    public RelayCommand<NasProfile> SelectProfileCommand { get; }
 
     public event Action<NasProfile>? ProfileSaved;
 
@@ -84,6 +170,17 @@ public class ProfilesViewModel : ViewModelBase
         ImportProfileCommand = new AsyncRelayCommand(ImportProfileAsync);
         OpenAccessHelpCommand = new RelayCommand(OpenAccessHelp, () => EditingProfile != null);
         CreateShortcutCommand = new RelayCommand(CreateShortcut, () => HasSelectedProfile);
+        SelectProfileCommand = new RelayCommand<NasProfile>(profile => SelectedProfile = profile);
+        DeleteProfileItemCommand = new RelayCommand<NasProfile>(profile =>
+        {
+            if (profile == null)
+            {
+                return;
+            }
+
+            SelectedProfile = profile;
+            DeleteProfile();
+        });
     }
 
     public async Task LoadProfilesAsync()
@@ -96,6 +193,16 @@ public class ProfilesViewModel : ViewModelBase
         }
 
         SelectedProfile = Profiles.FirstOrDefault(p => p.IsDefault) ?? Profiles.FirstOrDefault();
+        OnPropertyChanged(nameof(HasProfiles));
+
+        if (_profileRepository.ProfilesLoadFailed)
+        {
+            AppDialog.Show(
+                "Les profils locaux n'ont pas pu être lus. Vos fichiers n'ont pas été modifiés. Restaurez une sauvegarde avant d'enregistrer.",
+                "Profils illisibles",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void BeginEditingSelectedProfile()
@@ -103,6 +210,11 @@ public class ProfilesViewModel : ViewModelBase
         if (SelectedProfile != null)
         {
             EditingProfile = SelectedProfile.Clone();
+            if (EditingProfile.Shares.Count == 0)
+            {
+                EditingProfile.Shares.Add(new ShareMapping());
+            }
+
             IsEditing = true;
         }
         else
@@ -110,22 +222,25 @@ public class ProfilesViewModel : ViewModelBase
             EditingProfile = null;
             IsEditing = false;
         }
+
+        RefreshGuide();
     }
 
     private void AddNewProfile()
     {
         var newProfile = new NasProfile
         {
-            Name = "Nouveau profil",
+            Name = "Mon NAS",
             ServerAddress = string.Empty,
             IsDefault = Profiles.Count == 0,
             AutoFallbackLetter = false,
             FallbackLetterCandidates = string.Empty,
-            Shares = new List<ShareMapping>()
+            Shares = new List<ShareMapping> { new ShareMapping() }
         };
 
         Profiles.Add(newProfile);
         SelectedProfile = newProfile;
+        OnPropertyChanged(nameof(HasProfiles));
     }
 
     private void DuplicateProfile()
@@ -139,13 +254,14 @@ public class ProfilesViewModel : ViewModelBase
 
         Profiles.Add(dup);
         SelectedProfile = dup;
+        OnPropertyChanged(nameof(HasProfiles));
     }
 
-    private void DeleteProfile()
+    private async void DeleteProfile()
     {
         if (SelectedProfile == null) return;
 
-        var result = MessageBox.Show(
+        var result = AppDialog.Show(
             $"Êtes-vous sûr de vouloir supprimer le profil '{SelectedProfile.Name}' ?",
             "Confirmer la suppression",
             MessageBoxButton.YesNo,
@@ -166,7 +282,16 @@ public class ProfilesViewModel : ViewModelBase
                 SelectedProfile = null;
             }
 
-            _ = _profileRepository.SaveProfilesAsync(Profiles);
+            OnPropertyChanged(nameof(HasProfiles));
+
+            try
+            {
+                await _profileRepository.SaveProfilesAsync(Profiles);
+            }
+            catch (LocalStoreWriteBlockedException ex)
+            {
+                AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
     }
 
@@ -177,13 +302,13 @@ public class ProfilesViewModel : ViewModelBase
         // Validation
         if (string.IsNullOrWhiteSpace(EditingProfile.Name))
         {
-            MessageBox.Show("Veuillez saisir un nom pour ce profil.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show("Veuillez saisir un nom pour ce profil.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(EditingProfile.ServerAddress))
         {
-            MessageBox.Show("Veuillez saisir l'adresse IP ou le nom d'hôte du serveur.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show("Veuillez saisir l'adresse IP ou le nom d'hôte du serveur.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -193,7 +318,7 @@ public class ProfilesViewModel : ViewModelBase
         {
             if (string.IsNullOrWhiteSpace(s.ShareName))
             {
-                MessageBox.Show("Chaque ligne de partage doit avoir un nom. Laissez la liste vide si vous n'ajoutez pas encore de partage.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show("Indiquez le nom du partage, par exemple home.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -201,7 +326,7 @@ public class ProfilesViewModel : ViewModelBase
             s.PreferredDriveLetter = DriveLetterHelper.NormalizeDriveLetter(s.PreferredDriveLetter);
             if (!DriveLetterHelper.IsValidDriveLetter(s.PreferredDriveLetter))
             {
-                MessageBox.Show($"Indiquez une lettre de lecteur valide pour le partage « {s.ShareName} ».", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show($"Indiquez une lettre de lecteur valide pour le partage « {s.ShareName} ».", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
         }
@@ -210,7 +335,7 @@ public class ProfilesViewModel : ViewModelBase
         var letterGroups = EditingProfile.Shares.GroupBy(s => s.PreferredDriveLetter, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToList();
         if (letterGroups.Count > 0)
         {
-            MessageBox.Show($"Chaque partage doit avoir une lettre de lecteur distincte. Conflit sur la lettre : {letterGroups[0].Key}", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show($"Chaque partage doit avoir une lettre de lecteur distincte. Conflit sur la lettre : {letterGroups[0].Key}", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -222,12 +347,21 @@ public class ProfilesViewModel : ViewModelBase
             SelectedProfile = Profiles[index];
         }
 
-        await _profileRepository.SaveProfilesAsync(Profiles);
+        try
+        {
+            await _profileRepository.SaveProfilesAsync(Profiles);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         ProfileSaved?.Invoke(SelectedProfile);
-        MessageBox.Show("Profil enregistré avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        AppDialog.Show("Profil enregistré avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void SetSelectedAsDefault()
+    private async void SetSelectedAsDefault()
     {
         if (SelectedProfile == null) return;
 
@@ -237,7 +371,14 @@ public class ProfilesViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(SelectedProfile));
-        _ = _profileRepository.SaveProfilesAsync(Profiles);
+        try
+        {
+            await _profileRepository.SaveProfilesAsync(Profiles);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void AddShareToEditingProfile()
@@ -278,11 +419,11 @@ public class ProfilesViewModel : ViewModelBase
             try
             {
                 await _profileRepository.ExportProfileAsync(SelectedProfile, sfd.FileName);
-                MessageBox.Show($"Profil exporté avec succès (aucun secret ni mot de passe inclus).", "Export réussi", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show($"Profil exporté avec succès (aucun secret ni mot de passe inclus).", "Export réussi", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Erreur lors de l'export : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show($"Erreur lors de l'export : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }
@@ -301,12 +442,13 @@ public class ProfilesViewModel : ViewModelBase
                 var imported = await _profileRepository.ImportProfileAsync(ofd.FileName);
                 Profiles.Add(imported);
                 SelectedProfile = imported;
+                OnPropertyChanged(nameof(HasProfiles));
                 await _profileRepository.SaveProfilesAsync(Profiles);
-                MessageBox.Show($"Profil '{imported.Name}' importé avec succès.", "Import réussi", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show($"Profil '{imported.Name}' importé avec succès.", "Import réussi", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Impossible d'importer le profil : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show($"Impossible d'importer le profil : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

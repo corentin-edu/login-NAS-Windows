@@ -15,6 +15,7 @@ public class DiagnosticsViewModel : ViewModelBase
     private string _targetServer = string.Empty;
     private bool _isBusy;
     private string _statusMessage = "Prêt pour le diagnostic";
+    private DiagnosticSeverity _statusSeverity = DiagnosticSeverity.Info;
     private DiagnosticReport? _lastReport;
 
     public string TargetServer
@@ -43,6 +44,14 @@ public class DiagnosticsViewModel : ViewModelBase
         set => SetProperty(ref _statusMessage, value);
     }
 
+    public DiagnosticSeverity StatusSeverity
+    {
+        get => _statusSeverity;
+        private set => SetProperty(ref _statusSeverity, value);
+    }
+
+    public bool HasResults => Results.Count > 0;
+
     public ObservableCollection<DiagnosticItem> Results { get; } = new();
 
     public AsyncRelayCommand RunDiagnosticCommand { get; }
@@ -57,6 +66,7 @@ public class DiagnosticsViewModel : ViewModelBase
         _profileRepository = profileRepository;
         _logger = logger;
 
+        Results.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasResults));
         RunDiagnosticCommand = new AsyncRelayCommand(ExecuteDiagnosticAsync, () => CanRun);
         CopyReportCommand = new RelayCommand(CopyReportToClipboard, () => _lastReport != null);
     }
@@ -81,7 +91,8 @@ public class DiagnosticsViewModel : ViewModelBase
     private async Task ExecuteDiagnosticAsync()
     {
         IsBusy = true;
-        StatusMessage = "Diagnostic réseau en cours d'exécution...";
+        StatusSeverity = DiagnosticSeverity.Info;
+        StatusMessage = "Diagnostic en cours…";
         Results.Clear();
 
         try
@@ -95,16 +106,22 @@ public class DiagnosticsViewModel : ViewModelBase
                 Results.Add(item);
             }
 
-            StatusMessage = _lastReport.HasErrors
-                ? "Diagnostic terminé : des anomalies ont été relevées."
+            StatusSeverity = _lastReport.HasErrors
+                ? DiagnosticSeverity.Error
                 : _lastReport.HasWarnings
-                    ? "Diagnostic terminé : avertissements détectés."
-                    : "Diagnostic terminé : tous les tests sont au vert.";
+                    ? DiagnosticSeverity.Warning
+                    : DiagnosticSeverity.Success;
+            StatusMessage = _lastReport.HasErrors
+                ? "Des tests ont échoué."
+                : _lastReport.HasWarnings
+                    ? "Certains tests demandent attention."
+                    : "Tous les tests sont OK.";
 
             _logger.Info($"Diagnostic exécuté pour {TargetServer} : {Results.Count} tests complétés.");
         }
         catch (Exception ex)
         {
+            StatusSeverity = DiagnosticSeverity.Error;
             StatusMessage = $"Erreur lors de l'exécution du diagnostic : {ex.Message}";
             _logger.Error("Erreur diagnostic", ex);
         }
@@ -121,11 +138,11 @@ public class DiagnosticsViewModel : ViewModelBase
         try
         {
             Clipboard.SetText(_lastReport.ToPlainTextReport());
-            MessageBox.Show("Le rapport de diagnostic a été copié dans le presse-papiers.", "Copié", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("Le rapport de diagnostic a été copié dans le presse-papiers.", "Copié", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Impossible de copier dans le presse-papiers : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Impossible de copier dans le presse-papiers : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }

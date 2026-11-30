@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
 using Microsoft.Win32;
+using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
 
 namespace NasConnector.App.Services;
 
@@ -64,48 +66,68 @@ public class ThemeManager
         var app = Application.Current;
         if (app == null) return;
 
-        var converter = new BrushConverter();
-
         if (isDark)
         {
-            app.Resources["WindowBackgroundBrush"] = converter.ConvertFromString("#0F172A"); // Slate 900
-            app.Resources["WindowForegroundBrush"] = converter.ConvertFromString("#F8FAFC"); // Slate 50
-            app.Resources["CardBackgroundBrush"] = converter.ConvertFromString("#1E293B");   // Slate 800
-            app.Resources["CardBorderBrush"] = converter.ConvertFromString("#334155");       // Slate 700
-            app.Resources["SidebarBackgroundBrush"] = converter.ConvertFromString("#0B1120");
-            app.Resources["TextPrimaryBrush"] = converter.ConvertFromString("#F8FAFC");
-            app.Resources["TextSecondaryBrush"] = converter.ConvertFromString("#94A3B8");    // Slate 400
-            app.Resources["TextMutedBrush"] = converter.ConvertFromString("#64748B");
-            app.Resources["InputBackgroundBrush"] = converter.ConvertFromString("#1E293B");
-            app.Resources["InputBorderBrush"] = converter.ConvertFromString("#475569");
-            app.Resources["AccentBrush"] = converter.ConvertFromString("#3B82F6");           // Blue 500
-            app.Resources["AccentHoverBrush"] = converter.ConvertFromString("#2563EB");
-            app.Resources["SuccessBrush"] = converter.ConvertFromString("#10B981");          // Emerald 500
-            app.Resources["WarningBrush"] = converter.ConvertFromString("#F59E0B");          // Amber 500
-            app.Resources["ErrorBrush"] = converter.ConvertFromString("#EF4444");            // Red 500
-            app.Resources["StatusConnectedBgBrush"] = converter.ConvertFromString("#064E3B"); // Emerald 900
-            app.Resources["StatusDisconnectedBgBrush"] = converter.ConvertFromString("#1E293B");
+            Paint(app.Resources, "WindowBackgroundBrush", "#12171E");
+            Paint(app.Resources, "InsetBackgroundBrush", "#0E141B");
+            Paint(app.Resources, "WindowForegroundBrush", "#F4F7FB");
+            Paint(app.Resources, "CardBackgroundBrush", "#1C2531");
+            Paint(app.Resources, "CardBorderBrush", "#314052");
+            Paint(app.Resources, "SidebarBackgroundBrush", "#0E141B");
+            Paint(app.Resources, "TextPrimaryBrush", "#F4F7FB");
+            Paint(app.Resources, "TextSecondaryBrush", "#C5D0DC");
+            Paint(app.Resources, "TextMutedBrush", "#8FA0B3");
+            Paint(app.Resources, "InputBackgroundBrush", "#12171E");
+            Paint(app.Resources, "InputBorderBrush", "#3D5168");
+            Paint(app.Resources, "AccentBrush", "#4CC2FF");
+            Paint(app.Resources, "AccentHoverBrush", "#79D2FF");
+            Paint(app.Resources, "AccentTextBrush", "#FFFFFF");
+            Paint(app.Resources, "NavSelectedBrush", "#1A3348");
+            Paint(app.Resources, "SuccessBrush", "#6CCB5F");
+            Paint(app.Resources, "WarningBrush", "#E6A23C");
+            Paint(app.Resources, "ErrorBrush", "#FF99A4");
+            Paint(app.Resources, "StatusConnectedBgBrush", "#1C3A24");
+            Paint(app.Resources, "StatusDisconnectedBgBrush", "#3A3320");
+            Paint(app.Resources, "StatusErrorBgBrush", "#3A2228");
         }
         else
         {
-            app.Resources["WindowBackgroundBrush"] = converter.ConvertFromString("#F8FAFC"); // Slate 50
-            app.Resources["WindowForegroundBrush"] = converter.ConvertFromString("#0F172A"); // Slate 900
-            app.Resources["CardBackgroundBrush"] = converter.ConvertFromString("#FFFFFF");   // White
-            app.Resources["CardBorderBrush"] = converter.ConvertFromString("#E2E8F0");       // Slate 200
-            app.Resources["SidebarBackgroundBrush"] = converter.ConvertFromString("#F1F5F9"); // Slate 100
-            app.Resources["TextPrimaryBrush"] = converter.ConvertFromString("#0F172A");
-            app.Resources["TextSecondaryBrush"] = converter.ConvertFromString("#475569");    // Slate 600
-            app.Resources["TextMutedBrush"] = converter.ConvertFromString("#94A3B8");
-            app.Resources["InputBackgroundBrush"] = converter.ConvertFromString("#FFFFFF");
-            app.Resources["InputBorderBrush"] = converter.ConvertFromString("#CBD5E1");
-            app.Resources["AccentBrush"] = converter.ConvertFromString("#2563EB");           // Blue 600
-            app.Resources["AccentHoverBrush"] = converter.ConvertFromString("#1D4ED8");
-            app.Resources["SuccessBrush"] = converter.ConvertFromString("#059669");          // Emerald 600
-            app.Resources["WarningBrush"] = converter.ConvertFromString("#D97706");          // Amber 600
-            app.Resources["ErrorBrush"] = converter.ConvertFromString("#DC2626");            // Red 600
-            app.Resources["StatusConnectedBgBrush"] = converter.ConvertFromString("#ECFDF5"); // Emerald 50
-            app.Resources["StatusDisconnectedBgBrush"] = converter.ConvertFromString("#F1F5F9");
+            Paint(app.Resources, "InsetBackgroundBrush", "#EEF3F9");
+            Paint(app.Resources, "WindowBackgroundBrush", "#F3F6FB");
+            Paint(app.Resources, "WindowForegroundBrush", "#1A1A1A");
+            Paint(app.Resources, "CardBackgroundBrush", "#FFFFFF");
+            Paint(app.Resources, "CardBorderBrush", "#E6EAF0");
+            Paint(app.Resources, "SidebarBackgroundBrush", "#F7F9FC");
+            Paint(app.Resources, "TextPrimaryBrush", "#1A1A1A");
+            Paint(app.Resources, "TextSecondaryBrush", "#5D5D5D");
+            Paint(app.Resources, "TextMutedBrush", "#8A8A8A");
+            Paint(app.Resources, "InputBackgroundBrush", "#FFFFFF");
+            Paint(app.Resources, "InputBorderBrush", "#D1D1D1");
+            Paint(app.Resources, "AccentBrush", "#0067C0");
+            Paint(app.Resources, "AccentHoverBrush", "#005A9E");
+            Paint(app.Resources, "AccentTextBrush", "#FFFFFF");
+            Paint(app.Resources, "NavSelectedBrush", "#E8F3FC");
+            Paint(app.Resources, "SuccessBrush", "#0F7B0F");
+            Paint(app.Resources, "WarningBrush", "#CA5010");
+            Paint(app.Resources, "ErrorBrush", "#C42B1C");
+            Paint(app.Resources, "StatusConnectedBgBrush", "#DFF6DD");
+            Paint(app.Resources, "StatusDisconnectedBgBrush", "#FFF4CE");
+            Paint(app.Resources, "StatusErrorBgBrush", "#FDE7E9");
         }
+    }
+
+    private static void Paint(ResourceDictionary resources, string key, string hex)
+    {
+        Color color = (Color)ColorConverter.ConvertFromString(hex)!;
+        if (resources[key] is SolidColorBrush brush && !brush.IsFrozen)
+        {
+            brush.Color = color;
+            return;
+        }
+
+        // Le dictionnaire fige le pinceau dès qu'on l'y range. La couleur doit
+        // être posée avant, sinon l'écriture échoue et le thème reste clair.
+        resources[key] = new SolidColorBrush(color);
     }
 }
 

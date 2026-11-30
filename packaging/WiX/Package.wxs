@@ -1,0 +1,123 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="NAS Connector"
+      Manufacturer="NAS Connector Project"
+      Version="1.0.0.2"
+      UpgradeCode="E82F2493-2708-41E7-85FB-6E3E4B07B901"
+      Scope="perUserOrMachine"
+      Compressed="yes"
+      Language="1036">
+
+    <SummaryInformation Description="Installation de NAS Connector 1.0.0-beta.1. Aucun profil n'est inclus." />
+    <MajorUpgrade
+        DowngradeErrorMessage="Une version plus récente de NAS Connector est déjà installée."
+        AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="..\..\src\NasConnector.App\Assets\nas-connector.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPCOMMENTS" Value="NAS Connector 1.0.0-beta.1. Aucun serveur ni profil n'est installé." />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <?define GitHubRepository="" ?>
+    <Property Id="INSTALLSCOPE" Value="user" />
+    <?if $(var.GitHubRepository) != "" ?>
+    <Property Id="NASCONNECTOR_GITHUB" Secure="yes" Value="$(var.GitHubRepository)" />
+    <?endif ?>
+    <Property Id="EXISTING_USER_LOCATION">
+      <RegistrySearch Id="ExistingUser" Root="HKCU" Key="Software\NAS Connector" Name="InstallLocation" Type="raw" />
+    </Property>
+    <Property Id="EXISTING_MACHINE_LOCATION">
+      <RegistrySearch Id="ExistingMachine" Root="HKLM" Key="Software\NAS Connector" Name="InstallLocation" Type="raw" />
+    </Property>
+
+    <Property Id="WINDOWSBUILD">
+      <RegistrySearch
+          Id="WindowsBuildSearch"
+          Root="HKLM"
+          Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+          Name="CurrentBuildNumber"
+          Type="raw" />
+    </Property>
+    <Launch Condition="VersionNT64" Message="NAS Connector requiert Windows 64 bits." />
+    <Launch Condition="MsiAMD64" Message="Cet installateur est prévu pour un processeur x64. Il ne cible pas une architecture 32 bits ou ARM." />
+    <Launch Condition="WINDOWSBUILD &gt;= 19041" Message="Windows 10 version 19041, ou une version plus récente, est requis." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="NAS Connector" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="UserProgramsFolder" Name="NAS Connector" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+    <CustomAction Id="UseExistingMachineFolder" Property="INSTALLFOLDER" Value="[EXISTING_MACHINE_LOCATION]" />
+    <CustomAction Id="UseExistingUserFolder" Property="INSTALLFOLDER" Value="[EXISTING_USER_LOCATION]" />
+    <CustomAction Id="ApplyPerUserScope" Property="ALLUSERS" Value="2" />
+    <CustomAction Id="ApplyPerUserFlag" Property="MSIINSTALLPERUSER" Value="1" />
+    <CustomAction Id="ApplyPerUserFolder" Property="INSTALLFOLDER" Value="[LocalAppDataFolder]Programs\NAS Connector" />
+    <CustomAction Id="ApplyDefaultPerUserFolder" Property="INSTALLFOLDER" Value="[LocalAppDataFolder]Programs\NAS Connector" />
+    <CustomAction Id="ApplyPerMachineScope" Property="ALLUSERS" Value="1" />
+    <CustomAction Id="ClearPerUserFlag" Property="MSIINSTALLPERUSER" Value="{}" />
+    <CustomAction Id="ApplyPerMachineFolder" Property="INSTALLFOLDER" Value="[ProgramFiles64Folder]NAS Connector" />
+
+    <Component Id="AppExe" Guid="6F2A9C1E-4B37-4E0A-9C55-2A1D7B0E4F11" Directory="INSTALLFOLDER">
+      <File Id="NASConnectorExe" Source="..\..\publish\win-x64\NASConnector.exe" KeyPath="no" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+    </Component>
+
+    <Component Id="StartMenuUser" Guid="8C4E1B72-0A55-4D3F-B6E2-91F0C3A57D28" Directory="UserProgramsFolder">
+      <Shortcut Id="StartMenuUserSc" Name="NAS Gestionnaire" Description="Ouvrir NAS Gestionnaire" Target="[INSTALLFOLDER]NASConnector.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <RemoveFolder Id="RemoveUserPrograms" Directory="UserProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopUser" Guid="3B91D6A4-7E28-4C15-A0F6-5D2C8E4B71A0" Directory="DesktopFolder">
+      <Shortcut Id="DesktopUserSc" Name="NAS Gestionnaire" Description="Ouvrir NAS Gestionnaire" Target="[INSTALLFOLDER]NASConnector.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="NAS Connector" Level="1" AllowAbsent="no" ConfigurableDirectory="INSTALLFOLDER" Description="Programme Windows. Aucun profil, serveur ou réglage n'est copié.">
+      <ComponentRef Id="AppExe" />
+      <Feature Id="StartMenuFeature" Title="Raccourci du menu Démarrer" Level="1" AllowAdvertise="no" Description="Retrouver NAS Connector dans le menu Démarrer et la recherche Windows.">
+        <ComponentRef Id="StartMenuUser" />
+      </Feature>
+      <Feature Id="DesktopFeature" Title="Raccourci du Bureau" Level="4" AllowAdvertise="no" Description="Ajouter une icône sur le Bureau. Cette option n'est pas cochée au départ.">
+        <ComponentRef Id="DesktopUser" />
+      </Feature>
+    </Feature>
+
+    <Binary Id="AskDeleteProfilesExe" SourceFile="$(var.PromptExe)" />
+    <Binary Id="CheckUpdatesExe" SourceFile="$(var.UpdateExe)" />
+    <CustomAction
+        Id="AskDeleteProfiles"
+        BinaryRef="AskDeleteProfilesExe"
+        ExeCommand="ask"
+        Execute="immediate"
+        Impersonate="yes"
+        Return="ignore" />
+    <CustomAction Id="CheckGitHub" BinaryRef="CheckUpdatesExe" ExeCommand="[NASCONNECTOR_GITHUB] 1.0.0-beta.1" Execute="immediate" Impersonate="yes" Return="ignore" />
+    <UIRef Id="NasConnectorUi" />
+
+    <InstallUISequence>
+      <AppSearch Before="FindRelatedProducts" />
+      <Custom Action="ApplyPerMachineScope" After="AppSearch" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ClearPerUserFlag" After="ApplyPerMachineScope" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="UseExistingMachineFolder" After="ClearPerUserFlag" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ApplyPerUserScope" After="UseExistingMachineFolder" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ApplyPerUserFlag" After="ApplyPerUserScope" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="UseExistingUserFolder" After="ApplyPerUserFlag" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="CheckGitHub" After="UseExistingUserFolder" Condition="NASCONNECTOR_GITHUB AND NOT Installed" />
+    </InstallUISequence>
+    <InstallExecuteSequence>
+      <AppSearch Before="FindRelatedProducts" />
+      <Custom Action="ApplyPerMachineScope" After="AppSearch" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ClearPerUserFlag" After="ApplyPerMachineScope" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="UseExistingMachineFolder" After="ClearPerUserFlag" Condition="EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ApplyPerUserScope" After="UseExistingMachineFolder" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ApplyPerUserFlag" After="ApplyPerUserScope" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="UseExistingUserFolder" After="ApplyPerUserFlag" Condition="EXISTING_USER_LOCATION AND NOT EXISTING_MACHINE_LOCATION" />
+      <Custom Action="ApplyDefaultPerUserFolder" After="UseExistingUserFolder" Condition="NOT EXISTING_MACHINE_LOCATION AND NOT EXISTING_USER_LOCATION AND MSIINSTALLPERUSER=1 AND UILevel&lt;5" />
+      <Custom Action="AskDeleteProfiles" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel&gt;2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

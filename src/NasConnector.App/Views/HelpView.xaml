@@ -1,18 +1,16 @@
 <UserControl x:Class="NasConnector.App.Views.HelpView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="0,0,10,0">
-            <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
-            <TextBlock Text="{Binding Intro}" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
-            <TextBlock Text="Créer un profil" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
-            <TextBlock Text="{Binding Profiles}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
-            <TextBlock Text="Raccourcis" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
-            <TextBlock Text="{Binding Shortcuts}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
-            <TextBlock Text="Fermeture" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
-            <TextBlock Text="{Binding Close}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
-            <TextBlock Text="Mises à jour" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
-            <TextBlock Text="{Binding Updates}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
-        </StackPanel>
-    </ScrollViewer>
+    <StackPanel>
+        <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
+        <Border Style="{StaticResource Card}"><TextBlock Text="{Binding Intro}" /></Border>
+        <TextBlock Text="Créer un profil" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{Binding Profiles}" Style="{StaticResource Hint}" />
+        <TextBlock Text="Raccourcis" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{Binding Shortcuts}" Style="{StaticResource Hint}" />
+        <TextBlock Text="Fermeture" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{Binding Close}" Style="{StaticResource Hint}" />
+        <TextBlock Text="Mises à jour" Style="{StaticResource SectionTitle}" />
+        <TextBlock Text="{Binding Updates}" Style="{StaticResource Hint}" />
+    </StackPanel>
 </UserControl>

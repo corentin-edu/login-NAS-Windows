@@ -10,7 +10,7 @@ public class AppSettings
     /// <summary>
     /// Thème visuel de l'interface : "System", "Light", "Dark".
     /// </summary>
-    public string Theme { get; set; } = "System";
+    public string Theme { get; set; } = "Light";
 
     /// <summary>
     /// Si vrai, l'application se lance automatiquement au démarrage de la session Windows.
@@ -46,8 +46,12 @@ public class AppSettings
     public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
 
     /// <summary>
-    /// Dépôt GitHub facultatif, sous la forme propriétaire/dépôt. Vide : aucune vérification en ligne.
+    /// Ancien champ saisi à la main. L'adresse est désormais fixe dans l'application et ce champ n'est plus utilisé.
     /// </summary>
     public string UpdateRepository { get; set; } = string.Empty;
+
+    public bool DefaultShortcutsCreated { get; set; }
+
+    public List<ManagedShortcut> Shortcuts { get; set; } = new();
 }
 

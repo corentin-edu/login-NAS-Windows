@@ -106,7 +106,9 @@ public class MigrationServiceTests
         var loaded = await _profileRepo.LoadProfilesAsync();
         Assert.AreEqual(1, loaded.Count);
         Assert.AreEqual("NAS Test", loaded[0].Name);
-        Assert.IsFalse(File.ReadAllText(Path.Combine(_tempDirectory, "profiles.json")).Contains("Pin", StringComparison.OrdinalIgnoreCase));
+        string storedProfiles = System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Path.Combine(_tempDirectory, "profiles.json")));
+        Assert.IsFalse(storedProfiles.Contains("Pin", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(storedProfiles.TrimStart().StartsWith('[') || storedProfiles.TrimStart().StartsWith('{'));
     }
 
     [TestMethod]
@@ -132,8 +134,9 @@ public class MigrationServiceTests
         Assert.IsFalse(exported.Contains("Password", StringComparison.OrdinalIgnoreCase));
         Assert.IsFalse(exported.Contains("utilisateur", StringComparison.OrdinalIgnoreCase));
 
-        string stored = await File.ReadAllTextAsync(Path.Combine(_tempDirectory, "profiles.json"));
+        string stored = System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(Path.Combine(_tempDirectory, "profiles.json")));
         Assert.IsFalse(stored.Contains("Password", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(stored.Contains("nas.exemple.invalid", StringComparison.OrdinalIgnoreCase));
     }
 }
 

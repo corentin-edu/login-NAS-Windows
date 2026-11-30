@@ -1,6 +1,11 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Microsoft.Win32;
 using NasConnector.App.Services;
 using NasConnector.App.ViewModels;
 using NasConnector.Core.Services;
@@ -59,7 +64,81 @@ public partial class MainWindow : Window
 
         _viewModel.ShowConnectDialogRequested += ShowConnectDialog;
         _viewModel.ShowMigrationDialogRequested += ShowMigrationDialog;
+        _viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(MainViewModel.IsDarkMode))
+            {
+                ApplyWindowBackdrop();
+            }
+
+            if (args.PropertyName == nameof(MainViewModel.CurrentView))
+            {
+                FadePageIn();
+            }
+        };
     }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Rect work = SystemParameters.WorkArea;
+        MaxWidth = work.Width;
+        MaxHeight = work.Height;
+        if (Width > work.Width)
+        {
+            Width = work.Width;
+        }
+
+        if (Height > work.Height)
+        {
+            Height = work.Height;
+        }
+
+        ApplyWindowBackdrop();
+    }
+
+    private void FadePageIn()
+    {
+        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+        };
+        PageHost.BeginAnimation(UIElement.OpacityProperty, fade);
+    }
+
+    private void ApplyWindowBackdrop()
+    {
+        try
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return;
+            }
+
+            int dark = _viewModel.IsDarkMode ? 1 : 0;
+            DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+            int build = 0;
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            if (key?.GetValue("CurrentBuild") is string text)
+            {
+                int.TryParse(text, out build);
+            }
+
+            if (build >= 22000)
+            {
+                int backdrop = 1;
+                DwmSetWindowAttribute(hwnd, 38, ref backdrop, sizeof(int));
+            }
+        }
+        catch
+        {
+            // Le fond uni reste en place si Mica n'est pas disponible.
+        }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     private void ShowConnectDialog(ConnectDialogViewModel dialogVm)
     {
@@ -97,7 +176,7 @@ public partial class MainWindow : Window
             if (settings.ShowNotifications)
             {
                 _trayManager.ShowNotification(
-                    "NAS Connector",
+                    "NAS Gestionnaire",
                     "L'application continue de fonctionner en arrière-plan dans la zone de notification.");
             }
             return;

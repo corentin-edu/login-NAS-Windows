@@ -77,7 +77,7 @@ public class DriveCardViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Impossible d'ouvrir l'Explorateur Windows : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Impossible d'ouvrir l'Explorateur Windows : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }
@@ -108,20 +108,55 @@ public class DashboardViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeProfile, value))
             {
-                OnPropertyChanged(nameof(HasProfile));
-                OnPropertyChanged(nameof(ActiveProfileName));
+                NotifyPresentation();
                 _ = RefreshServerStatusAsync();
             }
         }
     }
 
     public bool HasProfile => ActiveProfile != null;
-    public string ActiveProfileName => ActiveProfile?.Name ?? "Aucun profil configuré";
+    public string ActiveProfileName => ActiveProfile?.Name ?? "Aucun NAS";
+    public string ActiveServerAddress => string.IsNullOrWhiteSpace(ActiveProfile?.ServerAddress) ? "Aucune adresse" : ActiveProfile!.ServerAddress;
+    public string ActiveLocation => ActiveProfile?.PrimaryLocation ?? "Partage non indiqué";
+    public string StatusHeadline => IsConnected ? "NAS connecté" : HasProfile ? "NAS non connecté" : "Aucun NAS";
+    public string StatusDetail => IsConnected
+        ? "Le dossier est prêt."
+        : HasProfile
+            ? "Appuyez sur Connecter."
+            : "Ajoutez l'adresse et le partage.";
+    public string QuickSectionHint => HasProfile
+        ? "Votre NAS"
+        : "Il n'y a pas encore de NAS.";
+    public string QuickAction => IsConnected ? "Ouvrir" : HasProfile ? "Connecter" : "Configurer";
+    public string OpenFoldersLabel => DriveCards.Count(card => card.IsMounted) > 1 ? "Ouvrir les dossiers" : "Ouvrir le dossier";
+    public string StateLabel => IsConnected ? "Connecté" : HasProfile ? "Non connecté" : "Non configuré";
+    public bool ShowConnectedFor => IsConnected && _session?.ConnectedAt != null;
+    public string ConnectedForText
+    {
+        get
+        {
+            if (_session?.ConnectedAt is not DateTime started)
+            {
+                return string.Empty;
+            }
+
+            int minutes = Math.Max(0, (int)(DateTime.Now - started).TotalMinutes);
+            return minutes < 1 ? "Connecté à l'instant" : $"Connecté depuis {minutes} min";
+        }
+    }
+    public string MeasuredCapacity => DriveCards.FirstOrDefault(card => card.IsMounted && card.ShowCapacity && card.CapacityInfo.IsAvailable)?.CapacityInfo.SummaryText ?? string.Empty;
+    public bool HasMeasuredCapacity => MeasuredCapacity.Length > 0;
 
     public bool IsConnected
     {
         get => _isConnected;
-        set => SetProperty(ref _isConnected, value);
+        set
+        {
+            if (SetProperty(ref _isConnected, value))
+            {
+                NotifyPresentation();
+            }
+        }
     }
 
     public bool IsServerOnline
@@ -146,6 +181,24 @@ public class DashboardViewModel : ViewModelBase
     public RelayCommand OpenThisPcCommand { get; }
 
     public event Action? DriveStateChanged;
+
+    private void NotifyPresentation()
+    {
+        OnPropertyChanged(nameof(HasProfile));
+        OnPropertyChanged(nameof(ActiveProfileName));
+        OnPropertyChanged(nameof(ActiveServerAddress));
+        OnPropertyChanged(nameof(ActiveLocation));
+        OnPropertyChanged(nameof(StatusHeadline));
+        OnPropertyChanged(nameof(StatusDetail));
+        OnPropertyChanged(nameof(QuickSectionHint));
+        OnPropertyChanged(nameof(QuickAction));
+        OnPropertyChanged(nameof(OpenFoldersLabel));
+        OnPropertyChanged(nameof(StateLabel));
+        OnPropertyChanged(nameof(ShowConnectedFor));
+        OnPropertyChanged(nameof(ConnectedForText));
+        OnPropertyChanged(nameof(MeasuredCapacity));
+        OnPropertyChanged(nameof(HasMeasuredCapacity));
+    }
 
     public void BindSession(ActiveSessionState session)
     {
@@ -261,6 +314,7 @@ public class DashboardViewModel : ViewModelBase
         var mounted = probed.Where(item => item.IsMounted).ToList();
         IsConnected = mounted.Count > 0;
         SyncSession(profile, mounted);
+        NotifyPresentation();
         DriveStateChanged?.Invoke();
     }
 
@@ -310,7 +364,7 @@ public class DashboardViewModel : ViewModelBase
 
         foreach (var share in profile.Shares)
         {
-            string expectedUnc = ShareConnectionGuard.BuildUncPath(profile.ServerAddress, share.ShareName);
+            string expectedUnc = ShareConnectionGuard.BuildUncPath(profile.ServerAddress, share);
             string preferred = DriveLetterHelper.NormalizeDriveLetter(share.PreferredDriveLetter);
             string? sessionLetter = null;
             if (session != null && session.EffectiveDriveLetters.TryGetValue(share.ShareName, out var remembered))

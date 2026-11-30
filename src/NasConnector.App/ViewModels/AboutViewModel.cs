@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using Microsoft.Win32;
 using NasConnector.App;
 using NasConnector.Core.Services;
 
@@ -11,14 +12,18 @@ public class AboutViewModel : ViewModelBase
 {
     private readonly ILoggerService _logger;
 
-    public string AppName => "NAS Connector";
+    public string AppName => "NAS Gestionnaire";
     public string AppVersion => AppVersionInfo.Display;
     public string RuntimeInfo => RuntimeInformation.FrameworkDescription;
-    public string OsInfo => $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})";
-    public string ProcessArchitecture => RuntimeInformation.ProcessArchitecture.ToString();
+    public string OsInfo => DescribeWindows();
+    public string ProcessArchitecture => RuntimeInformation.ProcessArchitecture == Architecture.X64
+        ? "Processeur : 64 bits"
+        : RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+            ? "Processeur : ARM 64 bits"
+            : $"Processeur : {RuntimeInformation.ProcessArchitecture}";
     public string Copyright => "© 2026 — NAS Connector Project. Tous droits réservés.";
     public string Description => "Application de bureau Windows pour la gestion et le montage sécurisé de lecteurs réseau NAS SMB/CIFS.";
-    public string AcademicNotice => "Projet conçu initialement dans un cadre académique BTS SIO / Écoles supérieures, refondu en application professionnelle C#/.NET 10 LTS native.";
+    public string AcademicNotice => "Projet réalisé pour un besoin pédagogique, par un étudiant.";
 
     public RelayCommand OpenLogFileCommand { get; }
     public RelayCommand CopySystemInfoCommand { get; }
@@ -29,6 +34,43 @@ public class AboutViewModel : ViewModelBase
 
         OpenLogFileCommand = new RelayCommand(OpenLogFile);
         CopySystemInfoCommand = new RelayCommand(CopySystemInfo);
+    }
+
+    private static string DescribeWindows()
+    {
+        int build = 0;
+        string display = string.Empty;
+        string edition = string.Empty;
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            if (key?.GetValue("CurrentBuild") is string buildText)
+            {
+                int.TryParse(buildText, out build);
+            }
+
+            display = key?.GetValue("DisplayVersion") as string ?? string.Empty;
+            edition = key?.GetValue("EditionID") as string ?? string.Empty;
+        }
+        catch
+        {
+            return RuntimeInformation.OSDescription;
+        }
+
+        string family = build >= 22000 ? "Windows 11" : build > 0 ? "Windows 10" : "Windows";
+        string editionName = edition switch
+        {
+            "Professional" => "Professionnel",
+            "Core" => "Famille",
+            "CoreSingleLanguage" => "Famille",
+            "Enterprise" => "Entreprise",
+            "Education" => "Éducation",
+            "ProfessionalWorkstation" => "Professionnel",
+            _ => string.Empty
+        };
+        string version = string.IsNullOrWhiteSpace(display) ? string.Empty : " " + display;
+        string kind = string.IsNullOrWhiteSpace(editionName) ? string.Empty : " " + editionName;
+        return build > 0 ? $"{family}{kind}{version} — build {build}" : family;
     }
 
     private void OpenLogFile()
@@ -42,12 +84,12 @@ public class AboutViewModel : ViewModelBase
             }
             else
             {
-                MessageBox.Show("Le fichier journal n'a pas encore été créé sur le disque.", "Journal", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show("Le fichier journal n'a pas encore été créé sur le disque.", "Journal", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Impossible d'ouvrir le journal : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Impossible d'ouvrir le journal : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -61,7 +103,7 @@ public class AboutViewModel : ViewModelBase
                        $"Architecture: {ProcessArchitecture}\n" +
                        $"Journal     : {_logger.GetLogFilePath()}";
             Clipboard.SetText(info);
-            MessageBox.Show("Les informations système ont été copiées dans le presse-papiers.", "Copié", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("Les informations système ont été copiées dans le presse-papiers.", "Copié", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch { }
     }

@@ -1,6 +1,10 @@
-bin/
+﻿bin/
 obj/
 publish/
 packaging/output/
+packaging/msi/
+packaging/WiX/build/
+packaging/WiX/obj/
 .vs/
 *.user
+Backup/

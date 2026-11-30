@@ -26,7 +26,37 @@ public static class ShareConnectionGuard
             return string.Empty;
         }
 
-        return $@"\\{server}\{share}";
+        return AppendFolder($@"\\{server}\{share}", folderPath: null);
+    }
+
+    /// <summary>
+    /// Chemin réellement monté. Windows accepte le partage entier, ou un dossier de ce partage, comme lecteur.
+    /// </summary>
+    public static string BuildUncPath(string? serverAddress, ShareMapping share)
+    {
+        string root = BuildUncPath(serverAddress, share.ShareName);
+        if (!string.Equals(share.MountMode, "Folder", StringComparison.OrdinalIgnoreCase))
+        {
+            return root;
+        }
+
+        return AppendFolder(root, share.FolderPath);
+    }
+
+    private static string AppendFolder(string root, string? folderPath)
+    {
+        if (root.Length == 0 || string.IsNullOrWhiteSpace(folderPath))
+        {
+            return root;
+        }
+
+        var parts = folderPath.Replace('/', '\\').Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Any(part => part == "." || part == ".."))
+        {
+            return root;
+        }
+
+        return root + @"\" + string.Join(@"\", parts);
     }
 
     public static string NormalizeUnc(string? path)
@@ -83,7 +113,7 @@ public static class ShareConnectionGuard
                 continue;
             }
 
-            string expectedUnc = BuildUncPath(profile.ServerAddress, share.ShareName);
+            string expectedUnc = BuildUncPath(profile.ServerAddress, share);
             if (string.IsNullOrEmpty(expectedUnc))
             {
                 continue;

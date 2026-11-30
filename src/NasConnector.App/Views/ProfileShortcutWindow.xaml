@@ -1,8 +1,8 @@
 <Window x:Class="NasConnector.App.Views.ProfileShortcutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Raccourci de profil" Width="440" Height="280" WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize" Background="{DynamicResource WindowBackgroundBrush}">
+        Title="Raccourci de profil" Width="420" MinWidth="300" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize" Background="{DynamicResource WindowBackgroundBrush}">
     <StackPanel Margin="20">
         <TextBlock x:Name="Intro" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
         <RadioButton x:Name="ShowOption" Content="Ouvrir ce profil, sans le définir par défaut" IsChecked="True" Margin="0,0,0,6" Foreground="{DynamicResource TextPrimaryBrush}" />

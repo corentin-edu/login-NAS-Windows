@@ -17,13 +17,13 @@ public class SettingsViewModel : ViewModelBase
 
     private AppSettings _settings = new();
     private string _selectedTheme = "System";
+    private string? _currentThemeApplied;
     private bool _startWithWindows;
     private bool _minimizeToTrayOnClose;
     private bool _showNotifications = true;
     private bool _showDriveCapacityInfo = true;
     private int _networkTimeoutMs = 1500;
     private string _statusMessage = string.Empty;
-    private string _updateRepository = string.Empty;
     private string _updateStatus = "Aucune vérification n'a été lancée.";
     private readonly IUpdateCatalog _updateCatalog;
 
@@ -32,8 +32,9 @@ public class SettingsViewModel : ViewModelBase
         get => _selectedTheme;
         set
         {
-            if (SetProperty(ref _selectedTheme, value))
+            if (SetProperty(ref _selectedTheme, value) || !string.Equals(_currentThemeApplied, value, StringComparison.OrdinalIgnoreCase))
             {
+                _currentThemeApplied = value;
                 ThemeManager.Instance.ApplyTheme(value);
             }
         }
@@ -69,12 +70,6 @@ public class SettingsViewModel : ViewModelBase
         set => SetProperty(ref _networkTimeoutMs, value);
     }
 
-    public string UpdateRepository
-    {
-        get => _updateRepository;
-        set => SetProperty(ref _updateRepository, value);
-    }
-
     public string UpdateStatus
     {
         get => _updateStatus;
@@ -89,7 +84,8 @@ public class SettingsViewModel : ViewModelBase
         set => SetProperty(ref _statusMessage, value);
     }
 
-    public ObservableCollection<string> AvailableBackups { get; } = new();
+    public ObservableCollection<BackupFile> AvailableBackups { get; } = new();
+    public event Action? ProfilesRestored;
 
     public AsyncRelayCommand SaveSettingsCommand { get; }
     public AsyncRelayCommand CreateBackupCommand { get; }
@@ -128,9 +124,21 @@ public class SettingsViewModel : ViewModelBase
         ShowNotifications = _settings.ShowNotifications;
         ShowDriveCapacityInfo = _settings.ShowDriveCapacityInfo;
         NetworkTimeoutMs = _settings.NetworkTimeoutMs;
-        UpdateRepository = _settings.UpdateRepository ?? string.Empty;
+        UpdateStatus = string.IsNullOrWhiteSpace(UpdateSource.Repository)
+            ? "L'adresse de mise à jour sera intégrée plus tard. Aucune demande n'est envoyée."
+            : string.Empty;
 
         RefreshBackupsList();
+
+        if (_profileRepository.SettingsLoadFailed)
+        {
+            StatusMessage = "Paramètres locaux illisibles. Aucune modification n'a été enregistrée.";
+            AppDialog.Show(
+                "Les paramètres locaux n'ont pas pu être lus. Vos fichiers n'ont pas été modifiés. Restaurez une sauvegarde ou contactez le support avant d'enregistrer.",
+                "Paramètres illisibles",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void RefreshBackupsList()
@@ -138,11 +146,15 @@ public class SettingsViewModel : ViewModelBase
         AvailableBackups.Clear();
         foreach (var b in _profileRepository.GetAvailableBackups())
         {
-            AvailableBackups.Add(b);
+            AvailableBackups.Add(new BackupFile(b));
         }
     }
 
-    private async Task SaveSettingsAsync()
+    public Task SaveQuietlyAsync() => PersistAsync(announce: false);
+
+    private Task SaveSettingsAsync() => PersistAsync(announce: true);
+
+    private async Task PersistAsync(bool announce)
     {
         _settings.Theme = SelectedTheme;
         _settings.StartWithWindows = StartWithWindows;
@@ -151,14 +163,30 @@ public class SettingsViewModel : ViewModelBase
         NetworkTimeoutMs = NetworkTimeoutPolicy.Clamp(NetworkTimeoutMs);
         _settings.ShowDriveCapacityInfo = ShowDriveCapacityInfo;
         _settings.NetworkTimeoutMs = NetworkTimeoutMs;
-        _settings.UpdateRepository = UpdateRepository?.Trim() ?? string.Empty;
+        _settings.UpdateRepository = string.Empty;
 
-        await _profileRepository.SaveSettingsAsync(_settings);
+        try
+        {
+            await _profileRepository.SaveSettingsAsync(_settings);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            StatusMessage = ex.Message;
+            if (announce)
+            {
+                AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            return;
+        }
+
         UpdateWindowsStartup(StartWithWindows);
-
-        StatusMessage = "Paramètres enregistrés avec succès.";
         SettingsSaved?.Invoke();
-        MessageBox.Show("Paramètres enregistrés avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (announce)
+        {
+            StatusMessage = "Paramètres enregistrés avec succès.";
+            AppDialog.Show("Paramètres enregistrés avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     private static void UpdateWindowsStartup(bool enable)
@@ -195,12 +223,12 @@ public class SettingsViewModel : ViewModelBase
             RefreshBackupsList();
             if (!string.IsNullOrEmpty(backupPath))
             {
-                MessageBox.Show($"Sauvegarde créée avec succès dans :\n{backupPath}", "Sauvegarde réussie", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show($"Sauvegarde créée avec succès dans :\n{backupPath}", "Sauvegarde réussie", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Erreur création sauvegarde : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Erreur création sauvegarde : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -208,7 +236,7 @@ public class SettingsViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(backupPath)) return;
 
-        var confirm = MessageBox.Show(
+        var confirm = AppDialog.Show(
             $"Voulez-vous restaurer la configuration depuis cette archive ?\n\n{backupPath}\n\nCette opération remplacera les profils actuels.",
             "Confirmer la restauration",
             MessageBoxButton.YesNo,
@@ -219,18 +247,34 @@ public class SettingsViewModel : ViewModelBase
         try
         {
             await _profileRepository.RestoreBackupAsync(backupPath);
-            MessageBox.Show("Configuration restaurée avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+            ProfilesRestored?.Invoke();
+            AppDialog.Show("Configuration restaurée avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Erreur lors de la restauration : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Erreur lors de la restauration : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    public async Task CheckForUpdatesQuietlyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(UpdateSource.Repository))
+        {
+            return;
+        }
+
+        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+        if (result.UpdateAvailable)
+        {
+            UpdateStatus = result.Message;
+            AppDialog.Show(result.Message, "Mise à jour", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
     private async Task CheckForUpdatesAsync()
     {
         UpdateStatus = "Vérification…";
-        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateRepository, CurrentVersion);
+        UpdateCheckResult result = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
         UpdateStatus = result.Message;
     }
 
@@ -243,8 +287,20 @@ public class SettingsViewModel : ViewModelBase
         }
         else
         {
-            MessageBox.Show("Aucune ancienne configuration de la Suite NAS n'a été détectée dans %LOCALAPPDATA%\\NAS-Connecteur.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("Aucune ancienne configuration de la Suite NAS n'a été détectée dans %LOCALAPPDATA%\\NAS-Connecteur.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
+}
+
+public sealed class BackupFile
+{
+    public BackupFile(string fullPath)
+    {
+        FullPath = fullPath;
+        Name = System.IO.Path.GetFileName(fullPath);
+    }
+
+    public string FullPath { get; }
+    public string Name { get; }
 }
 

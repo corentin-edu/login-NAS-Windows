@@ -1,5 +1,9 @@
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using NasConnector.App.Services;
 using NasConnector.App.ViewModels;
 using NasConnector.App.Views;
@@ -25,11 +29,16 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        EventManager.RegisterClassHandler(
+            typeof(Window),
+            UIElement.PreviewMouseWheelEvent,
+            new MouseWheelEventHandler(OnPreviewMouseWheel));
+
         // 1. Verrou d'instance unique
         _singleInstanceMutex = new Mutex(true, MutexName, out bool createdNew);
         if (!createdNew)
         {
-            MessageBox.Show("NAS Connector est déjà en cours d'exécution.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show("NAS Gestionnaire est déjà en cours d'exécution.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -48,7 +57,7 @@ public partial class App : Application
         {
             var logger = new FileLoggerService();
             logger.Error("Exception non gérée au niveau du Dispatcher UI", args.Exception);
-            MessageBox.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
+            AppDialog.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 
@@ -76,18 +85,102 @@ public partial class App : Application
             updateCatalog,
             logger);
 
+        var saved = profileRepo.LoadSettingsAsync().GetAwaiter().GetResult();
+        ThemeManager.Instance.ApplyTheme(saved.Theme);
+
         var mainWindow = new MainWindow(mainVm, profileRepo);
-
-        // Initialisation du thème sauvegardé
-        _ = Task.Run(async () =>
-        {
-            var settings = await profileRepo.LoadSettingsAsync();
-            Dispatcher.Invoke(() => ThemeManager.Instance.ApplyTheme(settings.Theme));
-        });
-
         mainWindow.Show();
         LaunchRequest.TryParse(e.Args, out LaunchRequest? launch);
         _ = mainVm.InitializeAsync(launch);
+    }
+
+    private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || e.OriginalSource is not DependencyObject origin)
+        {
+            return;
+        }
+
+        if (FindAncestor<TextBoxBase>(origin) != null || FindAncestor<ComboBox>(origin) != null || FindAncestor<ListBox>(origin) != null)
+        {
+            return;
+        }
+
+        ScrollViewer? viewer = FindScrollTarget(origin, e.Delta);
+        if (viewer == null)
+        {
+            return;
+        }
+
+        int lines = SystemParameters.WheelScrollLines;
+        if (lines == 0)
+        {
+            return;
+        }
+
+        double notches = e.Delta / 120.0;
+        double distance = lines < 0
+            ? viewer.ViewportHeight * notches
+            : lines * 16.0 * notches;
+
+        double next = viewer.VerticalOffset - distance;
+        if (next < 0)
+        {
+            next = 0;
+        }
+        else if (next > viewer.ScrollableHeight)
+        {
+            next = viewer.ScrollableHeight;
+        }
+
+        viewer.ScrollToVerticalOffset(next);
+        e.Handled = true;
+    }
+
+    private static ScrollViewer? FindScrollTarget(DependencyObject origin, int delta)
+    {
+        ScrollViewer? current = FindAncestor<ScrollViewer>(origin);
+        bool downward = delta < 0;
+        while (current != null)
+        {
+            bool canMove = current.ScrollableHeight > 0
+                && (downward
+                    ? current.VerticalOffset < current.ScrollableHeight - 0.5
+                    : current.VerticalOffset > 0.5);
+            if (canMove)
+            {
+                return current;
+            }
+
+            current = FindAncestor<ScrollViewer>(ParentOf(current));
+        }
+
+        return null;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? node) where T : DependencyObject
+    {
+        while (node != null)
+        {
+            if (node is T match)
+            {
+                return match;
+            }
+
+            node = ParentOf(node);
+        }
+
+        return null;
+    }
+
+    private static DependencyObject? ParentOf(DependencyObject node)
+    {
+        if (node is Visual or System.Windows.Media.Media3D.Visual3D)
+        {
+            return VisualTreeHelper.GetParent(node);
+        }
+
+        return LogicalTreeHelper.GetParent(node);
     }
 
     protected override void OnExit(ExitEventArgs e)

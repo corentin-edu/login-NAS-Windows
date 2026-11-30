@@ -1,0 +1,25 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <PropertyGroup>
+    <OutputName>NASConnector-Setup</OutputName>
+    <OutputType>Package</OutputType>
+    <Platform>x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Cultures>fr-FR</Cultures>
+    <Version>1.0.0.2</Version>
+    <OutputPath>$(MSBuildProjectDirectory)\..\msi\</OutputPath>
+    <DefineConstants>PromptExe=$(MSBuildProjectDirectory)\build\AskDeleteProfiles.exe;UpdateExe=$(MSBuildProjectDirectory)\build\CheckUpdates.exe</DefineConstants>
+    <SuppressIces>ICE61;ICE57</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+  </ItemGroup>
+
+  <Target Name="BuildProfilePrompt" BeforeTargets="BeforeBuild"
+          Inputs="$(MSBuildProjectDirectory)\AskDeleteProfiles.cs;$(MSBuildProjectDirectory)\CheckUpdates.cs"
+          Outputs="$(MSBuildProjectDirectory)\build\AskDeleteProfiles.exe;$(MSBuildProjectDirectory)\build\CheckUpdates.exe">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\build" />
+    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /optimize+ /out:&quot;$(MSBuildProjectDirectory)\build\AskDeleteProfiles.exe&quot; /reference:System.dll /reference:System.Windows.Forms.dll &quot;$(MSBuildProjectDirectory)\AskDeleteProfiles.cs&quot;" />
+    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /optimize+ /out:&quot;$(MSBuildProjectDirectory)\build\CheckUpdates.exe&quot; /reference:System.dll /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll &quot;$(MSBuildProjectDirectory)\CheckUpdates.cs&quot;" />
+  </Target>
+</Project>
