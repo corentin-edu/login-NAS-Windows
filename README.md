@@ -1,84 +1,100 @@
-﻿# NAS Connector
+﻿<div align="center">
 
-[![Télécharger](https://img.shields.io/github/v/release/corentin-edu/login-NAS-Windows?label=Télécharger%20NASConnector&style=for-the-badge&logo=windows&color=0078D4)](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)
-[![Plateforme](https://img.shields.io/badge/Windows-10%2F11-blue?style=for-the-badge&logo=windows)](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)
-[![.NET](https://img.shields.io/badge/.NET-10-purple?style=for-the-badge)](https://dotnet.microsoft.com)
+<img src="src/NasConnector.App/Assets/logo-nas.png" alt="NAS Connector logo" width="90" />
 
-> Connectez vos partages réseau NAS en un clic sous Windows. Aucun script, aucun PowerShell.
+# NAS Connector
 
----
+**Connectez vos partages réseau NAS en un clic sous Windows.**  
+Aucun script PowerShell, aucune ligne de commande.
 
-## Installation
+<br/>
 
-1. Téléchargez **[NASConnector-Setup.msi](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)** depuis la page Releases
-2. Double-cliquez sur le fichier `.msi` pour lancer l'installation
-3. Suivez l'assistant d'installation
-4. L'application apparaît dans le menu Démarrer
+[![⬇ Télécharger NASConnector-Setup.msi](https://img.shields.io/badge/%E2%AC%87%20T%C3%A9l%C3%A9charger%20v1.0.0--beta.1-NASConnector--Setup.msi-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/corentin-edu/login-NAS-Windows/releases/download/v1.0.0-beta.1/NASConnector-Setup.msi)
 
-> **Prérequis :** Windows 10 version 1904 ou supérieur — .NET 10 Runtime (installé automatiquement si absent)
+<br/>
 
----
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![Dernière version](https://img.shields.io/github/v/release/corentin-edu/login-NAS-Windows?style=flat-square&color=28a745&label=version)](https://github.com/corentin-edu/login-NAS-Windows/releases/latest)
 
-## Fonctionnalités
-
-- 🔗 Connexion et déconnexion de partages SMB via l'API native Windows (`WNetAddConnection2W`)
-- 👤 Gestion multi-profils (Maison, Travail, École…)
-- 🔐 Stockage sécurisé des identifiants dans le Gestionnaire d'identifiants Windows
-- 📡 Diagnostic réseau intégré (port SMB 445, état des lecteurs)
-- 🔄 Mises à jour automatiques silencieuses en arrière-plan
-- 🌙 Thèmes Light / Dark adaptatifs
-- 🔔 Icône dans la barre des tâches (système)
-- ⌨️ Raccourcis bureau par profil
-- 📦 Programme d'installation MSI (WiX 4)
-- 🔀 Migration automatique des anciennes configurations JSON
+</div>
 
 ---
 
-## Captures d'écran
+## ⚡ Installation rapide
+
+> **Prérequis :** Windows 10 (build 19041+) ou Windows 11 · 64 bits · [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+1. Cliquez sur le bouton **Télécharger** ci-dessus — le téléchargement démarre directement
+2. Double-cliquez sur **NASConnector-Setup.msi** pour lancer l'assistant
+3. Choisissez *Pour moi uniquement* ou *Pour tous les utilisateurs*
+4. L'application apparaît dans le menu Démarrer sous **NAS Gestionnaire**
+
+---
+
+## ✨ Fonctionnalités
+
+| Fonctionnalité | Description |
+|---|---|
+| **Connexion SMB native** | Connexion et déconnexion via l'API Win32 — aucun script, aucun PowerShell |
+| **Multi-profils** | Maison, Travail, École… changez de profil en un clic depuis le tableau de bord |
+| **Identifiants sécurisés** | Stockage chiffré dans le Gestionnaire d'identifiants Windows (Credential Manager) |
+| **Diagnostic réseau** | Teste le port SMB 445, l'état DNS et les lecteurs montés |
+| **Mises à jour automatiques** | Téléchargement silencieux en arrière-plan via Velopack — redémarrage en douceur |
+| **Thèmes Light / Dark** | Adaptatif au thème système Windows, basculement instantané |
+| **Icône dans la barre des tâches** | Accès rapide sans ouvrir la fenêtre principale |
+| **Raccourcis bureau** | Un raccourci par profil avec action de connexion directe au double-clic |
+| **Migration automatique** | Importe les configurations de l'ancienne Suite NAS JSON au premier lancement |
+
+---
+
+## 📸 Captures d'écran
 
 > *À venir*
 
 ---
 
-## Pour les développeurs
+## 🛠️ Pour les développeurs
 
 ### Prérequis
 
-- .NET 10 SDK
-- Windows 10 / 11
-- Visual Studio 2022 ou Rider (facultatif)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Windows 10 / 11 64 bits
+- [WiX Toolset 6](https://wixtoolset.org/) (uniquement pour compiler l'installateur MSI)
 
-### Compilation
+### Compiler l'application
 
 ```cmd
+git clone https://github.com/corentin-edu/login-NAS-Windows.git
+cd login-NAS-Windows
 dotnet build NasConnector.sln
-dotnet test NasConnector.sln
 ```
+
+### Compiler l'installateur MSI
+
+```cmd
+dotnet publish src/NasConnector.App -c Release -r win-x64 --self-contained false -o publish/win-x64
+dotnet build packaging/WiX/NasConnector.Installer.wixproj -c Release
+```
+
+Le fichier `.msi` est généré dans `packaging/msi/`.
 
 ### Structure du projet
 
 ```
 src/
-  NasConnector.Core/           Modèles et interfaces (aucune dépendance externe)
-  NasConnector.Infrastructure/ Implémentations : SMB, stockage, diagnostics, mises à jour
-  NasConnector.App/            Interface WPF (MVVM), vues, thèmes
-tests/
-  NasConnector.Core.Tests/
-  NasConnector.Infrastructure.Tests/
+  NasConnector.Core/           Modèles et interfaces métier (zéro dépendance externe)
+  NasConnector.Infrastructure/ SMB, stockage JSON chiffré, diagnostics, mises à jour
+  NasConnector.App/            Interface WPF — MVVM + Clean Architecture
+packaging/
+  WiX/                         Projet WiX 4 — installateur MSI localisé fr-FR
 docs/
   ARCHITECTURE.md              Architecture technique
-  COMPILATION.md               Instructions de compilation
-  UTILISATION.md               Guide d'utilisation
-  MIGRATION.md                 Migration depuis une ancienne configuration
-packaging/
-  WiX/                         Programme d'installation MSI (WiX 4)
-  build-and-publish.cmd        Script de build complet
+  COMPILATION.md               Instructions de compilation détaillées
 ```
-
-Voir [docs/COMPILATION.md](docs/COMPILATION.md) pour les instructions complètes.
 
 ---
 
-## Licence
+## 📄 Licence
 
 Projet académique BTS SIO — usage éducatif.
