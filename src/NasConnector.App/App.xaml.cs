@@ -60,8 +60,14 @@ public partial class App : Application
         DispatcherUnhandledException += (s, args) =>
         {
             logger.Error("Exception non gérée au niveau du Dispatcher UI", args.Exception);
-            AppDialog.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
+            if (Current.MainWindow is not { IsLoaded: true })
+                return;
+            try
+            {
+                AppDialog.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            catch { }
         };
 
         base.OnStartup(e);
