@@ -1,4 +1,4 @@
-using System.Text.Encodings.Web;
+﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -171,6 +171,17 @@ public class JsonProfileRepository : IProfileRepository
         imported.Id = Guid.NewGuid();
         imported.IsDefault = false;
         imported.RememberedUsername = string.Empty;
+
+        // Validation des lettres de lecteur pour eviter un fichier importe avec lettre locale (ex. C:)
+        foreach (var share in imported.Shares)
+        {
+            var l = share.PreferredDriveLetter?.Trim().TrimEnd(':', ' ').ToUpperInvariant();
+            if (string.IsNullOrEmpty(l) || l.Length != 1 || l[0] < 'D' || l[0] > 'Z')
+            {
+                throw new InvalidDataException(
+                    "Le partage '" + share.ShareName + "' contient une lettre de lecteur invalide : '" + share.PreferredDriveLetter + "'.");
+            }
+        }
 
         return imported;
     }

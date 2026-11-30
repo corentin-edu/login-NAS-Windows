@@ -1,4 +1,4 @@
-using NasConnector.Core.Models;
+﻿using NasConnector.Core.Models;
 
 namespace NasConnector.Core.Utilities;
 
@@ -119,13 +119,17 @@ public static class ShareConnectionGuard
                 continue;
             }
 
+            // Si la session a enregistre une lettre effective, on l'utilise seule.
+            // La lettre preferee ne sert de repli que si aucune lettre de session n'est connue.
             var letters = new List<string>();
             if (effective.TryGetValue(share.ShareName, out var sessionLetter))
             {
                 letters.Add(DriveLetterHelper.NormalizeDriveLetter(sessionLetter));
             }
-
-            letters.Add(DriveLetterHelper.NormalizeDriveLetter(share.PreferredDriveLetter));
+            else
+            {
+                letters.Add(DriveLetterHelper.NormalizeDriveLetter(share.PreferredDriveLetter));
+            }
 
             foreach (string letter in letters.Where(l => !string.IsNullOrWhiteSpace(l)))
             {

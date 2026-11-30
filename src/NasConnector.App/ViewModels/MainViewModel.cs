@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -218,7 +218,9 @@ public class MainViewModel : ViewModelBase
 
         if (string.Equals(action, "disconnect", StringComparison.OrdinalIgnoreCase))
         {
-            _ = ExecuteDisconnectAsync();
+            ExecuteDisconnectAsync().ContinueWith(
+                t => _logger.Error("Erreur lors de la déconnexion automatique au lancement", t.Exception!.InnerException),
+                TaskContinuationOptions.OnlyOnFaulted);
             return;
         }
 
@@ -325,7 +327,9 @@ public class MainViewModel : ViewModelBase
                     _sessionState.EffectiveDriveLetters[pair.Key] = pair.Value;
                 }
 
-                _ = FinishSuccessfulConnectionAsync();
+                FinishSuccessfulConnectionAsync().ContinueWith(
+                    t => _logger.Error("Erreur lors de la finalisation de la connexion", t.Exception!.InnerException),
+                    TaskContinuationOptions.OnlyOnFaulted);
             }
         };
 
