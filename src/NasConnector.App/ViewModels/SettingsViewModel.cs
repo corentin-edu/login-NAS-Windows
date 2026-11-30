@@ -301,9 +301,7 @@ public class SettingsViewModel : ViewModelBase
         }
 
         var confirm = AppDialog.Show(
-            $"Mise à jour {update.RemoteVersion} disponible. Installer maintenant ?
-
-L'application se relancera automatiquement.",
+            $"Mise à jour {update.RemoteVersion} disponible. Installer maintenant ?\n\nL'application se relancera automatiquement.",
             "Mise à jour disponible",
             MessageBoxButton.YesNo,
             MessageBoxImage.Information);

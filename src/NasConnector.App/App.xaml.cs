@@ -86,6 +86,7 @@ public partial class App : Application
             diagnosticService,
             migrationService,
             updateCatalog,
+            updateInstaller,
             logger);
 
         var saved = profileRepo.LoadSettingsAsync().GetAwaiter().GetResult();

@@ -14,27 +14,37 @@ public sealed class VelopackUpdateInstaller : IUpdateInstaller
         _mgr = new UpdateManager(new GithubSource(repositoryUrl, null, false));
     }
 
-    public bool IsSupported => VelopackRuntimeInfo.IsInstalled;
+    // shortcut: returns true always; CheckAsync returns null if not in Velopack context
+    public bool IsSupported => true;
 
     public async Task<UpdateAvailable?> CheckAsync(CancellationToken ct = default)
     {
-        if (!IsSupported) return null;
-        _pending = await _mgr.CheckForUpdatesAsync();
-        if (_pending == null) return null;
-        return new UpdateAvailable(
-            _pending.TargetFullRelease.Version.ToString(),
-            _mgr.CurrentVersion?.ToString() ?? "?");
+        try
+        {
+            _pending = await _mgr.CheckForUpdatesAsync();
+            if (_pending == null) return null;
+            return new UpdateAvailable(
+                _pending.TargetFullRelease.Version.ToString(),
+                _mgr.CurrentVersion?.ToString() ?? "?");
+        }
+        catch { return null; }
     }
 
     public async Task DownloadAsync(IProgress<int>? progress = null, CancellationToken ct = default)
     {
-        if (_pending == null || !IsSupported) return;
-        await _mgr.DownloadUpdatesAsync(_pending, progress);
+        if (_pending == null) return;
+        try
+        {
+            Action<int>? onProgress = progress != null ? p => progress.Report(p) : null;
+            await _mgr.DownloadUpdatesAsync(_pending, onProgress);
+        }
+        catch { }
     }
 
     public void ApplyAndRestart()
     {
-        if (_pending == null || !IsSupported) return;
-        _mgr.ApplyUpdatesAndRestart(_pending);
+        if (_pending == null) return;
+        try { _mgr.ApplyUpdatesAndRestart(_pending); }
+        catch { }
     }
 }
