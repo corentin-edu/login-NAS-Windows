@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,6 +12,7 @@ using NasConnector.Infrastructure.Diagnostics;
 using NasConnector.Infrastructure.Smb;
 using NasConnector.Infrastructure.Storage;
 using NasConnector.Infrastructure.Updates;
+using Velopack;
 
 namespace NasConnector.App;
 
@@ -29,6 +30,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        VelopackApp.Build().Run();
+
         EventManager.RegisterClassHandler(
             typeof(Window),
             UIElement.PreviewMouseWheelEvent,
@@ -43,19 +46,19 @@ public partial class App : Application
             return;
         }
 
-        // 2. Gestion globale des exceptions non interceptées
+        // 2. Logger partagé — créé avant les handlers pour éviter plusieurs instances concurrentes
+        ILoggerService logger = new FileLoggerService();
+
         AppDomain.CurrentDomain.UnhandledException += (s, args) =>
         {
             if (args.ExceptionObject is Exception ex)
             {
-                var logger = new FileLoggerService();
                 logger.Error("Exception non gérée au niveau de l'AppDomain", ex);
             }
         };
 
         DispatcherUnhandledException += (s, args) =>
         {
-            var logger = new FileLoggerService();
             logger.Error("Exception non gérée au niveau du Dispatcher UI", args.Exception);
             AppDialog.Show($"Une erreur est survenue : {args.Exception.Message}", "Erreur inattendue", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
@@ -64,7 +67,6 @@ public partial class App : Application
         base.OnStartup(e);
 
         // 3. Composition des services (Injection de dépendances manuelle légère et robuste)
-        ILoggerService logger = new FileLoggerService();
         logger.Info($"Démarrage de NAS Connector v{AppVersionInfo.Display}");
 
         IProfileRepository profileRepo = new JsonProfileRepository(logger);
@@ -74,6 +76,7 @@ public partial class App : Application
         INetworkDiagnosticService diagnosticService = new NetworkDiagnosticService(smbService);
         IMigrationService migrationService = new MigrationService(profileRepo, logger);
         IUpdateCatalog updateCatalog = new GitHubReleaseCatalog();
+        IUpdateInstaller updateInstaller = new VelopackUpdateInstaller(UpdateSource.Repository);
 
         var mainVm = new MainViewModel(
             profileRepo,

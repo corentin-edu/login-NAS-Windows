@@ -1,4 +1,4 @@
-namespace NasConnector.App;
+﻿namespace NasConnector.App;
 
 /// <summary>
 /// Adresse GitHub fixe. Elle reste vide tant qu'elle n'a pas été fournie.
@@ -6,5 +6,5 @@ namespace NasConnector.App;
 /// </summary>
 public static class UpdateSource
 {
-    public const string Repository = "";
+    public const string Repository = "https://github.com/corentin-edu/login-NAS-Windows";
 }

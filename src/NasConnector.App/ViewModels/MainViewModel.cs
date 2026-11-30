@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Windows;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -23,6 +23,7 @@ public class MainViewModel : ViewModelBase
     private readonly ICredentialVault _credentialVault;
     private readonly IMigrationService _migrationService;
     private readonly ILoggerService _logger;
+    private readonly IUpdateInstaller _updateInstaller;
 
     private NavigationSection _currentSection = NavigationSection.Dashboard;
     private object? _currentView;
@@ -97,6 +98,7 @@ public class MainViewModel : ViewModelBase
         INetworkDiagnosticService diagnosticService,
         IMigrationService migrationService,
         IUpdateCatalog updateCatalog,
+        IUpdateInstaller updateInstaller,
         ILoggerService logger)
     {
         _profileRepository = profileRepository;
@@ -104,13 +106,14 @@ public class MainViewModel : ViewModelBase
         _credentialVault = credentialVault;
         _migrationService = migrationService;
         _logger = logger;
+        _updateInstaller = updateInstaller;
 
         DashboardVM = new DashboardViewModel(profileRepository, smbService, capacityService, diagnosticService, logger);
         DashboardVM.BindSession(_sessionState);
         ProfilesVM = new ProfilesViewModel(profileRepository, diagnosticService, smbService, logger);
         DiagnosticsVM = new DiagnosticsViewModel(diagnosticService, profileRepository, logger);
         ShortcutsVM = new ShortcutsViewModel(profileRepository);
-        SettingsVM = new SettingsViewModel(profileRepository, migrationService, updateCatalog, logger);
+        SettingsVM = new SettingsViewModel(profileRepository, migrationService, updateCatalog, updateInstaller, logger);
         HelpVM = new HelpViewModel();
         AboutVM = new AboutViewModel(logger);
 
