@@ -296,7 +296,9 @@ public class SettingsViewModel : ViewModelBase
         var update = await _updateInstaller.CheckAsync();
         if (update == null)
         {
-            UpdateStatus = "Vous êtes à jour.";
+            UpdateStatus = textResult.UpdateAvailable && textResult.RemoteVersion != null
+                ? $"Mise à jour {textResult.RemoteVersion} disponible, mais l'installation automatique n'est pas possible pour cette installation. Téléchargez-la depuis la page des releases GitHub."
+                : "Vous êtes à jour.";
             return;
         }
 

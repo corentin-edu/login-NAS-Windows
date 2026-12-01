@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
 using NasConnector.Core.Services;
@@ -95,7 +95,15 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             return false;
         }
 
-        string[] parts = repository.Trim().Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string trimmed = repository.Trim().Trim('/');
+        const string githubPrefix = "github.com/";
+        int prefixIndex = trimmed.IndexOf(githubPrefix, StringComparison.OrdinalIgnoreCase);
+        if (prefixIndex >= 0)
+        {
+            trimmed = trimmed[(prefixIndex + githubPrefix.Length)..];
+        }
+
+        string[] parts = trimmed.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 2)
         {
             return false;
