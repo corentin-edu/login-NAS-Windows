@@ -87,8 +87,8 @@ public partial class App : Application
         IDriveCapacityService capacityService = new DriveCapacityService(smbService);
         INetworkDiagnosticService diagnosticService = new NetworkDiagnosticService(smbService);
         IMigrationService migrationService = new MigrationService(profileRepo, logger);
-        IUpdateCatalog updateCatalog = new GitHubReleaseCatalog();
-        IUpdateInstaller updateInstaller = new VelopackUpdateInstaller(UpdateSource.Repository);
+        IUpdateCatalog updateCatalog = new GitHubReleaseCatalog(logger);
+        IUpdateInstaller updateInstaller = new VelopackUpdateInstaller(UpdateSource.Repository, logger);
 
         var mainVm = new MainViewModel(
             profileRepo,
