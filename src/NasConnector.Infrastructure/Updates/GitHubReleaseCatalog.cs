@@ -12,10 +12,18 @@ namespace NasConnector.Infrastructure.Updates;
 /// </summary>
 public sealed class GitHubReleaseCatalog : IUpdateCatalog
 {
+    private readonly ILoggerService? _logger;
+
+    public GitHubReleaseCatalog(ILoggerService? logger = null)
+    {
+        _logger = logger;
+    }
+
     public async Task<UpdateCheckResult> CheckAsync(string? repository, string currentVersion, CancellationToken cancellationToken = default)
     {
         if (!TrySplitRepository(repository, out string owner, out string repo))
         {
+            _logger?.Warning($"MAJ : impossible d'extraire owner/repo depuis '{repository}'");
             return new UpdateCheckResult
             {
                 ContactedServer = false,
@@ -40,6 +48,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             string body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode || !TryReadTag(body, out string tag))
             {
+                _logger?.Warning($"MAJ : reponse GitHub invalide, code {(int)response.StatusCode}");
                 return new UpdateCheckResult
                 {
                     ContactedServer = true,
@@ -58,6 +67,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             }
 
             bool newer = remote.CompareTo(local) > 0;
+            _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
                 ContactedServer = true,
@@ -70,14 +80,16 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or SocketException)
         {
+            _logger?.Error("MAJ : echec reseau lors de la verification GitHub", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
                 Message = "Impossible d'accéder à internet."
             };
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _logger?.Error("MAJ : echec inattendu lors de la verification GitHub", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
