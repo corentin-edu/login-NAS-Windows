@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using Microsoft.Win32;
 using NasConnector.App.Views;
@@ -270,6 +270,7 @@ public class ProfilesViewModel : ViewModelBase
         if (result == MessageBoxResult.Yes)
         {
             var toRemove = SelectedProfile;
+            _logger.Info($"Profil '{toRemove.Name}' supprime.");
             int idx = Profiles.IndexOf(toRemove);
             Profiles.Remove(toRemove);
 
@@ -357,6 +358,7 @@ public class ProfilesViewModel : ViewModelBase
             return;
         }
 
+        _logger.Info($"Profil '{SelectedProfile.Name}' enregistre (serveur={SelectedProfile.ServerAddress}, partages={SelectedProfile.Shares.Count}).");
         ProfileSaved?.Invoke(SelectedProfile);
         AppDialog.Show("Profil enregistré avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
     }
@@ -370,6 +372,7 @@ public class ProfilesViewModel : ViewModelBase
             p.IsDefault = (p.Id == SelectedProfile.Id);
         }
 
+        _logger.Info($"Profil '{SelectedProfile.Name}' defini comme profil par defaut.");
         OnPropertyChanged(nameof(SelectedProfile));
         try
         {
