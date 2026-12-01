@@ -41,28 +41,56 @@ public class SettingsViewModel : ViewModelBase
         }
     }
 
+    // Ces cases a cocher s'enregistrent toute seules des qu'on les change, comme le
+    // bouton clair/sombre le fait deja ailleurs : sans ca, cocher une case sans cliquer
+    // ensuite sur le bouton Enregistrer ne faisait jamais rien (bug deja rencontre avec
+    // l'option Rester pres de l'horloge).
     public bool StartWithWindows
     {
         get => _startWithWindows;
-        set => SetProperty(ref _startWithWindows, value);
+        set
+        {
+            if (SetProperty(ref _startWithWindows, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool MinimizeToTrayOnClose
     {
         get => _minimizeToTrayOnClose;
-        set => SetProperty(ref _minimizeToTrayOnClose, value);
+        set
+        {
+            if (SetProperty(ref _minimizeToTrayOnClose, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool ShowNotifications
     {
         get => _showNotifications;
-        set => SetProperty(ref _showNotifications, value);
+        set
+        {
+            if (SetProperty(ref _showNotifications, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool ShowDriveCapacityInfo
     {
         get => _showDriveCapacityInfo;
-        set => SetProperty(ref _showDriveCapacityInfo, value);
+        set
+        {
+            if (SetProperty(ref _showDriveCapacityInfo, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public int NetworkTimeoutMs
