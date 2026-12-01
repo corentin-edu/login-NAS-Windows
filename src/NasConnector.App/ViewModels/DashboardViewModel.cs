@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Windows;
 using NasConnector.Core.Models;
@@ -98,6 +98,9 @@ public class DashboardViewModel : ViewModelBase
     private int _networkTimeoutMs = NetworkTimeoutPolicy.DefaultMs;
     private int _driveRefreshGeneration;
     private ActiveSessionState? _session;
+    private readonly System.Windows.Threading.DispatcherTimer _serverPingTimer;
+    private bool _isCheckingServerQuietly;
+    private bool? _lastKnownServerOnline;
 
     public ObservableCollection<DriveCardViewModel> DriveCards { get; } = new();
 
@@ -108,6 +111,7 @@ public class DashboardViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeProfile, value))
             {
+                _lastKnownServerOnline = null;
                 NotifyPresentation();
                 _ = RefreshServerStatusAsync();
             }
@@ -122,7 +126,7 @@ public class DashboardViewModel : ViewModelBase
     public string StatusDetail => IsConnected
         ? "Le dossier est prêt."
         : HasProfile
-            ? "Appuyez sur Connecter."
+            ? (IsServerOnline ? "Prêt à être connecté." : "NAS injoignable, vérifiez le réseau.")
             : "Ajoutez l'adresse et le partage.";
     public string QuickSectionHint => HasProfile
         ? "Votre NAS"
@@ -162,7 +166,13 @@ public class DashboardViewModel : ViewModelBase
     public bool IsServerOnline
     {
         get => _isServerOnline;
-        set => SetProperty(ref _isServerOnline, value);
+        set
+        {
+            if (SetProperty(ref _isServerOnline, value))
+            {
+                OnPropertyChanged(nameof(StatusDetail));
+            }
+        }
     }
 
     public string StatusMessage
@@ -181,6 +191,7 @@ public class DashboardViewModel : ViewModelBase
     public RelayCommand OpenThisPcCommand { get; }
 
     public event Action? DriveStateChanged;
+    public event Action<string, bool>? ServerOnlineStateChanged;
 
     private void NotifyPresentation()
     {
@@ -223,6 +234,50 @@ public class DashboardViewModel : ViewModelBase
         {
             try { Process.Start("explorer.exe", "shell:MyComputerFolder"); } catch { }
         });
+
+        // Verifie automatiquement en arriere-plan si le NAS repond (port SMB 445), sans
+        // action de l'utilisateur. Ne tourne que si un profil est actif et pas deja
+        // connecte - inutile de re-tester le port une fois le lecteur monte.
+        _serverPingTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(15)
+        };
+        _serverPingTimer.Tick += async (_, _) => await CheckServerReachabilityQuietlyAsync();
+        _serverPingTimer.Start();
+    }
+
+    private async Task CheckServerReachabilityQuietlyAsync()
+    {
+        if (_isCheckingServerQuietly || IsBusy || IsConnected || ActiveProfile == null || string.IsNullOrWhiteSpace(ActiveProfile.ServerAddress))
+        {
+            return;
+        }
+
+        _isCheckingServerQuietly = true;
+        try
+        {
+            bool online = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
+            IsServerOnline = online;
+
+            // Ne prevenir que lors d'un vrai changement d'etat, jamais au tout premier
+            // controle (_lastKnownServerOnline vaut alors null) : on ne sait pas encore
+            // ce qui a change par rapport a avant le demarrage de l'application.
+            if (_lastKnownServerOnline.HasValue && _lastKnownServerOnline.Value != online)
+            {
+                ServerOnlineStateChanged?.Invoke(ActiveProfile.Name, online);
+            }
+
+            _lastKnownServerOnline = online;
+        }
+        catch
+        {
+            // Verification silencieuse en arriere-plan : une erreur reseau ponctuelle ne
+            // doit rien afficher a l'utilisateur, le prochain passage du minuteur reessaiera.
+        }
+        finally
+        {
+            _isCheckingServerQuietly = false;
+        }
     }
 
     public async Task InitializeAsync(NasProfile? currentActiveProfile = null)
