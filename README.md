@@ -31,6 +31,8 @@ Aucun script PowerShell, aucune ligne de commande.
 4. Elle apparaît dans le menu Démarrer sous **NAS Gestionnaire**
 
 > **Un souci pendant l'installation ?** Téléchargez aussi [NASConnector-Installer-journal.cmd](https://github.com/corentin-edu/login-NAS-Windows/releases/latest), placez-le dans le même dossier que le .msi, puis double-cliquez-le : il installe en générant un journal détaillé et l'ouvre automatiquement en cas d'échec.
+>
+> **Une ancienne version bloque la mise à jour ?** Téléchargez [NASConnector-Diagnostic-Desinstallation.bat](https://github.com/corentin-edu/login-NAS-Windows/releases/latest) (et son .ps1, dans le même dossier) et double-cliquez le .bat : il ferme l'application si elle tourne, recherche toutes les installations existantes, les désinstalle, vérifie qu'il ne reste rien et écrit un rapport complet (NASConnector_Diagnostic_*.txt dans vos fichiers temporaires) qui s'ouvre automatiquement — à envoyer en cas de problème persistant.
 
 ---
 
