@@ -370,6 +370,7 @@ public class SettingsViewModel : ViewModelBase
 
     private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl)
     {
+        _logger.Info($"MAJ : proposition d'auto-installation pour la version {remoteVersion} ({msiDownloadUrl}).");
         var confirm = AppDialog.Show(
             $"Mise à jour {remoteVersion} disponible. La telecharger et l'installer maintenant ?\n\nL'application va se fermer puis se relancer automatiquement.",
             "Mise à jour disponible",
@@ -378,18 +379,22 @@ public class SettingsViewModel : ViewModelBase
 
         if (confirm != MessageBoxResult.Yes)
         {
+            _logger.Info("MAJ : installation automatique reportee par l'utilisateur.");
             UpdateStatus = $"Mise à jour {remoteVersion} disponible — installation reportée.";
             return;
         }
 
+        _logger.Info("MAJ : telechargement du .msi accepte par l'utilisateur, demarrage.");
         UpdateStatus = "Téléchargement...";
         bool ok = await _updateCatalog.DownloadAndLaunchMsiUpdateAsync(msiDownloadUrl);
         if (!ok)
         {
+            _logger.Error("MAJ : echec du telechargement ou du lancement du script d'auto-installation.");
             UpdateStatus = "Le telechargement ou le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
             return;
         }
 
+        _logger.Info("MAJ : script d'auto-installation lance avec succes, fermeture de l'application en cours.");
         UpdateStatus = "Installation en cours, l'application va se fermer...";
         RestartForUpdateRequested?.Invoke();
     }
