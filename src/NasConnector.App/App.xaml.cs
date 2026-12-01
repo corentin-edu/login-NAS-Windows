@@ -1,4 +1,6 @@
-﻿using System.Threading;
+﻿using System.IO;
+using System.IO.Pipes;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -27,6 +29,9 @@ public partial class App : Application
 
     private Mutex? _singleInstanceMutex;
     private const string MutexName = "NASConnector_SingleInstance_Mutex";
+    private const string PipeName = "NASConnector_IPC_v1";
+    private MainViewModel? _mainVm;
+    private CancellationTokenSource? _ipcCts;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,7 +46,8 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(true, MutexName, out bool createdNew);
         if (!createdNew)
         {
-            AppDialog.Show("NAS Gestionnaire est déjà en cours d'exécution.", "Information", MessageBoxButton.OK, MessageBoxImage.Information);
+            _singleInstanceMutex = null;
+            TryForwardToRunningInstance(e.Args);
             Shutdown();
             return;
         }
@@ -98,9 +104,12 @@ public partial class App : Application
         var saved = profileRepo.LoadSettingsAsync().GetAwaiter().GetResult();
         ThemeManager.Instance.ApplyTheme(saved.Theme);
 
+        _mainVm = mainVm;
         var mainWindow = new MainWindow(mainVm, profileRepo);
         mainWindow.Show();
         LaunchRequest.TryParse(e.Args, out LaunchRequest? launch);
+        _ipcCts = new CancellationTokenSource();
+        _ = Task.Run(StartIpcServerAsync);
         _ = mainVm.InitializeAsync(launch);
     }
 
@@ -193,8 +202,47 @@ public partial class App : Application
         return LogicalTreeHelper.GetParent(node);
     }
 
+    private void TryForwardToRunningInstance(string[] args)
+    {
+        try
+        {
+            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
+            pipe.Connect(500);
+            using var writer = new StreamWriter(pipe);
+            writer.WriteLine(string.Join(" ", args));
+        }
+        catch { }
+    }
+
+    private async Task StartIpcServerAsync()
+    {
+        while (_ipcCts is { IsCancellationRequested: false })
+        {
+            try
+            {
+                using var pipe = new NamedPipeServerStream(PipeName, PipeDirection.In, 1,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                await pipe.WaitForConnectionAsync(_ipcCts!.Token);
+                using var reader = new StreamReader(pipe);
+                string? line = await reader.ReadLineAsync(_ipcCts.Token);
+                if (!string.IsNullOrEmpty(line) && _mainVm != null)
+                {
+                    string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (LaunchRequest.TryParse(parts, out LaunchRequest? req) && req != null)
+                    {
+                        await Dispatcher.InvokeAsync(() => _mainVm.HandleIpcLaunch(req));
+                    }
+                }
+            }
+            catch (OperationCanceledException) { break; }
+            catch { }
+        }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _ipcCts?.Cancel();
+        _ipcCts?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);

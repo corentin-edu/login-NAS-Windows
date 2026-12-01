@@ -27,8 +27,8 @@ Aucun script PowerShell, aucune ligne de commande.
 
 1. Cliquez sur le bouton **Télécharger** ci-dessus — le téléchargement démarre directement
 2. Double-cliquez sur **NASConnector-Setup.msi** pour lancer l'assistant
-3. Choisissez *Pour moi uniquement* ou *Pour tous les utilisateurs*
-4. L'application apparaît dans le menu Démarrer sous **NAS Gestionnaire**
+3. L'application s'installe dans votre profil — aucun droit administrateur requis
+4. Elle apparaît dans le menu Démarrer sous **NAS Gestionnaire**
 
 ---
 
