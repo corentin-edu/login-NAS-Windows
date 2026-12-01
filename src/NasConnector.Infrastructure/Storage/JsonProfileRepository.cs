@@ -1,4 +1,4 @@
-using System.Text.Encodings.Web;
+﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -205,7 +205,27 @@ public class JsonProfileRepository : IProfileRepository
             throw new FileNotFoundException("L'archive de sauvegarde spécifiée est introuvable.", backupFilePath);
         }
 
-        await Task.Run(() => File.Copy(backupFilePath, _profilesPath, overwrite: true));
+        await Task.Run(() =>
+        {
+            string tempPath = _profilesPath + ".tmp";
+            File.Copy(backupFilePath, tempPath, overwrite: true);
+            try
+            {
+                if (File.Exists(_profilesPath))
+                {
+                    File.Replace(tempPath, _profilesPath, destinationBackupFileName: null);
+                }
+                else
+                {
+                    File.Move(tempPath, _profilesPath);
+                }
+            }
+            catch
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                throw;
+            }
+        });
         // Le fichier a été remplacé : un prochain chargement décidera s'il est lisible.
         _profilesLoadFailed = false;
         _logger.Info($"Sauvegarde restaurée depuis {backupFilePath}");
