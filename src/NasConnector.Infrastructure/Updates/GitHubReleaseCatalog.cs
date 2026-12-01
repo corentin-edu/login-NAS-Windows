@@ -116,15 +116,33 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 await response.Content.CopyToAsync(file, cancellationToken);
             }
 
-            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement de l'installation silencieuse.");
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                _logger?.Error("MAJ : chemin de l'executable introuvable, impossible de preparer le redemarrage.");
+                return false;
+            }
 
+            // Un script PowerShell detache fait le travail a notre place : attendre que msiexec
+            // termine REELLEMENT (pas juste le lancer), puis relancer l'application. Notre propre
+            // processus demarre ce script et peut se fermer tout de suite apres : il ne pourrait
+            // pas attendre msiexec lui-meme, puisque celui-ci doit remplacer nos propres fichiers
+            // une fois que nous aurons quitte.
             string logPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.log");
+            string scriptPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.ps1");
+            string script =
+                "Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(tempPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait" + Environment.NewLine +
+                "Start-Process '" + EscapeSingleQuoted(exePath) + "'";
+            await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
+
             var startInfo = new ProcessStartInfo
             {
-                FileName = "msiexec.exe",
-                Arguments = $"/i \"{tempPath}\" /qn /L*V \"{logPath}\"",
-                UseShellExecute = true
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
             };
+            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement du script d'installation + redemarrage.");
             Process.Start(startInfo);
             return true;
         }
@@ -134,6 +152,8 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             return false;
         }
     }
+
+    private static string EscapeSingleQuoted(string value) => value.Replace("'", "''");
 
     public static bool TrySplitRepository(string? repository, out string owner, out string repo)
     {
