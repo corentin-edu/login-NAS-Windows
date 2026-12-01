@@ -199,7 +199,11 @@ public partial class MainWindow : Window
 
             _isExplicitExit = true;
             _trayManager.Dispose();
-            Close();
+            // Close() ne peut pas etre rappele de maniere fiable juste apres e.Cancel = true
+            // dans la continuation d'un await : WPF considere parfois encore la fenetre comme
+            // en cours de fermeture a cet instant precis (timing async/await), ce qui declenche
+            // VerifyNotClosing(). On reporte l'appel sur une toute nouvelle frame du dispatcher.
+            _ = Dispatcher.BeginInvoke(new Action(Close), System.Windows.Threading.DispatcherPriority.Background);
         }
         finally
         {
