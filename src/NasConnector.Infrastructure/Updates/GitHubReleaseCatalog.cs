@@ -1,4 +1,5 @@
-﻿using System.Net.Http;
+﻿using System.Diagnostics;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
 using NasConnector.Core.Services;
@@ -8,7 +9,8 @@ namespace NasConnector.Infrastructure.Updates;
 
 /// <summary>
 /// Prépare une lecture du dernier numéro publié sur GitHub. Aucun profil ni secret n'est envoyé.
-/// Le téléchargement et l'installation restent hors de cette classe.
+/// Peut aussi télécharger et lancer silencieusement le .msi de la dernière release quand une
+/// mise à jour automatique via Velopack n'est pas possible (installation MSI).
 /// </summary>
 public sealed class GitHubReleaseCatalog : IUpdateCatalog
 {
@@ -67,12 +69,14 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             }
 
             bool newer = remote.CompareTo(local) > 0;
+            string? msiUrl = TryReadAssetUrl(body, "NASConnector-Setup.msi", out string foundUrl) ? foundUrl : null;
             _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
                 ContactedServer = true,
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
+                MsiDownloadUrl = newer ? msiUrl : null,
                 Message = newer
                     ? "Une nouvelle version est disponible."
                     : "Aucune nouvelle mise à jour disponible."
@@ -95,6 +99,39 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 ContactedServer = false,
                 Message = "Impossible de vérifier la mise à jour."
             };
+        }
+    }
+
+    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
+            using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            {
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
+                using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await using FileStream file = File.Create(tempPath);
+                await response.Content.CopyToAsync(file, cancellationToken);
+            }
+
+            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement de l'installation silencieuse.");
+
+            string logPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.log");
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "msiexec.exe",
+                Arguments = $"/i \"{tempPath}\" /qn /L*V \"{logPath}\"",
+                UseShellExecute = true
+            };
+            Process.Start(startInfo);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("MAJ : echec du telechargement ou du lancement de la mise a jour", ex);
+            return false;
         }
     }
 
@@ -144,6 +181,42 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
 
             tag = value.GetString() ?? string.Empty;
             return tag.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TryReadAssetUrl(string json, string assetName, out string url)
+    {
+        url = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                if (asset.TryGetProperty("name", out JsonElement nameEl) &&
+                    string.Equals(nameEl.GetString(), assetName, StringComparison.OrdinalIgnoreCase) &&
+                    asset.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                {
+                    string? value = urlEl.GetString();
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        return false;
+                    }
+
+                    url = value;
+                    return true;
+                }
+            }
+
+            return false;
         }
         catch
         {
