@@ -170,15 +170,9 @@ public class MainViewModel : ViewModelBase
         NasProfile? launched = null;
         if (launch != null)
         {
-            launched = ProfilesVM.Profiles.FirstOrDefault(profile => profile.Id == launch.ProfileId);
-            if (launched == null)
-            {
-                AppDialog.Show(
-                    "Le raccourci désigne un profil qui n'existe plus. Le profil actif n'a pas été modifié.",
-                    "Profil introuvable",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
+            launched = ProfilesVM.Profiles.FirstOrDefault(profile => profile.Id == launch.ProfileId)
+                ?? ProfilesVM.Profiles.FirstOrDefault(p => p.IsDefault)
+                ?? ProfilesVM.Profiles.FirstOrDefault();
         }
 
         await ShortcutsVM.LoadAsync();
@@ -208,6 +202,21 @@ public class MainViewModel : ViewModelBase
             NavigationSection.About => AboutVM,
             _ => DashboardVM
         };
+    }
+
+    public void HandleIpcLaunch(LaunchRequest launch)
+    {
+        if (System.Windows.Application.Current?.MainWindow is System.Windows.Window w)
+        {
+            w.Show();
+            w.WindowState = System.Windows.WindowState.Normal;
+            w.Activate();
+        }
+        NasProfile? profile = ProfilesVM.Profiles.FirstOrDefault(p => p.Id == launch.ProfileId)
+            ?? ProfilesVM.Profiles.FirstOrDefault(p => p.IsDefault)
+            ?? ProfilesVM.Profiles.FirstOrDefault();
+        if (profile != null)
+            ApplyLaunchAction(launch.Action, profile);
     }
 
     private void ApplyLaunchAction(string action, NasProfile profile)
