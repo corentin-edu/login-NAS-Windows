@@ -1,4 +1,4 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>
     <UI Id="NasConnectorUi">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
@@ -30,46 +30,7 @@
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Title" Type="Text" X="15" Y="6" Width="240" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Vérification" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="Windows, architecture et fichier inclus" />
-        <Control Id="Body" Type="Text" X="25" Y="55" Width="320" Height="160" NoPrefix="yes" Text="Windows 10 version 19041, ou Windows 11, en 64 bits (x64), est requis. Une autre architecture sera refusée.&#13;&#10;&#13;&#10;Le fichier inclus est NASConnector.exe. Le runtime .NET est déjà dedans : rien n'est téléchargé à part.&#13;&#10;&#13;&#10;Aucun profil, serveur ou réglage n'est copié. L'écran de confirmation, après le choix du dossier, indique l'espace disque nécessaire sur ce lecteur." />
-        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
-        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
-          <Publish Event="SpawnDialog" Value="CancelDlg" />
-        </Control>
-      </Dialog>
-
-      <RadioButtonGroup Property="INSTALLSCOPE">
-        <RadioButton Value="user" X="0" Y="0" Width="300" Height="18" Text="Pour moi uniquement" />
-        <RadioButton Value="machine" X="0" Y="22" Width="300" Height="18" Text="Pour tous les utilisateurs de ce PC" />
-      </RadioButtonGroup>
-
-      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
-
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ChecksDlg" Condition="NOT Installed" />
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
-
-      <Dialog Id="ScopeDlg" Width="370" Height="270" Title="NAS Connector">
-        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
-        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
-        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Title" Type="Text" X="15" Y="6" Width="240" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Qui peut utiliser NAS Connector ?" />
-        <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="Un seul exemplaire sera installé" />
-        <Control Id="Body" Type="Text" X="25" Y="55" Width="320" Height="40" NoPrefix="yes" Text="Choisissez un seul emplacement. Une installation déjà présente sera mise à jour au lieu d'en créer une seconde." />
-        <Control Id="InstallScope" Type="RadioButtonGroup" X="25" Y="105" Width="320" Height="50" Property="INSTALLSCOPE" />
-        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
-        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
-          <Publish Event="SpawnDialog" Value="CancelDlg" />
-        </Control>
-      </Dialog>
-
-      <Dialog Id="ExistingDlg" Width="370" Height="270" Title="NAS Connector">
-        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
-        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
-        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Title" Type="Text" X="15" Y="6" Width="240" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Installation déjà présente" />
-        <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="Mise à jour du même exemplaire" />
-        <Control Id="Body" Type="Text" X="25" Y="60" Width="320" Height="90" NoPrefix="yes" Text="NAS Connector est déjà installé, pour vous ou pour tous les utilisateurs. Cette opération met à jour cet exemplaire au même endroit. Elle n'en crée pas un second." />
+        <Control Id="Body" Type="Text" X="25" Y="55" Width="320" Height="160" NoPrefix="yes" Text="Windows 10 version 19041, ou Windows 11, en 64 bits (x64), est requis. Une autre architecture sera refusée.&#13;&#10;&#13;&#10;Le fichier inclus est NASConnector.exe. Le runtime .NET est déjà dedans : rien n'est téléchargé à part.&#13;&#10;&#13;&#10;L'installation se fait dans votre profil utilisateur uniquement. Aucun droit administrateur n'est requis.&#13;&#10;&#13;&#10;Aucun profil, serveur ou réglage n'est copié. L'écran de confirmation indique l'espace disque nécessaire." />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
@@ -92,26 +53,16 @@
         </Control>
       </Dialog>
 
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ChecksDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
       <Publish Dialog="ChecksDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" />
-      <Publish Dialog="ChecksDlg" Control="Next" Event="NewDialog" Value="ExistingDlg" Order="1" Condition="NOT Installed AND (EXISTING_MACHINE_LOCATION OR EXISTING_USER_LOCATION)" />
-      <Publish Dialog="ChecksDlg" Control="Next" Event="NewDialog" Value="ScopeDlg" Order="2" Condition="NOT Installed AND NOT EXISTING_MACHINE_LOCATION AND NOT EXISTING_USER_LOCATION" />
+      <Publish Dialog="ChecksDlg" Control="Next" Event="NewDialog" Value="DesktopDlg" />
 
-      <Publish Dialog="ScopeDlg" Control="Back" Event="NewDialog" Value="ChecksDlg" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ApplyPerUserScope" Order="1" Condition="INSTALLSCOPE=&quot;user&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ApplyPerUserFlag" Order="2" Condition="INSTALLSCOPE=&quot;user&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ApplyPerUserFolder" Order="3" Condition="INSTALLSCOPE=&quot;user&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ApplyPerMachineScope" Order="1" Condition="INSTALLSCOPE=&quot;machine&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ClearPerUserFlag" Order="2" Condition="INSTALLSCOPE=&quot;machine&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="DoAction" Value="ApplyPerMachineFolder" Order="3" Condition="INSTALLSCOPE=&quot;machine&quot;" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="4" />
-      <Publish Dialog="ScopeDlg" Control="Next" Event="NewDialog" Value="DesktopDlg" Order="5" />
-
-      <Publish Dialog="ExistingDlg" Control="Back" Event="NewDialog" Value="ChecksDlg" />
-      <Publish Dialog="ExistingDlg" Control="Next" Event="NewDialog" Value="DesktopDlg" />
-
-      <Publish Dialog="DesktopDlg" Control="Back" Event="NewDialog" Value="ScopeDlg" Order="1" Condition="NOT Installed AND NOT EXISTING_MACHINE_LOCATION AND NOT EXISTING_USER_LOCATION" />
-      <Publish Dialog="DesktopDlg" Control="Back" Event="NewDialog" Value="ExistingDlg" Order="2" Condition="NOT Installed AND (EXISTING_MACHINE_LOCATION OR EXISTING_USER_LOCATION)" />
-      <Publish Dialog="DesktopDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="3" Condition="Installed" />
+      <Publish Dialog="DesktopDlg" Control="Back" Event="NewDialog" Value="ChecksDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="DesktopDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed" />
       <Publish Dialog="DesktopDlg" Control="Next" Event="AddLocal" Value="DesktopFeature" Order="1" Condition="INSTALLDESKTOP=1" />
       <Publish Dialog="DesktopDlg" Control="Next" Event="Remove" Value="DesktopFeature" Order="2" Condition="NOT INSTALLDESKTOP" />
       <Publish Dialog="DesktopDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="3" />
