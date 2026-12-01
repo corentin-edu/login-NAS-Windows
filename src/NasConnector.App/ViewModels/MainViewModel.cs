@@ -89,6 +89,7 @@ public class MainViewModel : ViewModelBase
     public event Action<MigrationViewModel>? ShowMigrationDialogRequested;
     public event Action? TrayMenuUpdateRequested;
     public event Action<string, string>? UserNotificationRequested;
+    public event Action? RestartForUpdateRequested;
 
     public MainViewModel(
         IProfileRepository profileRepository,
@@ -157,6 +158,7 @@ public class MainViewModel : ViewModelBase
             _ = ShortcutsVM.EnsureDefaultsAsync();
         };
         SettingsVM.RequestMigrationDialog += OpenMigrationDialog;
+        SettingsVM.RestartForUpdateRequested += () => RestartForUpdateRequested?.Invoke();
         SettingsVM.ProfilesRestored += () => _ = ReloadProfilesAfterRestoreAsync();
         SettingsVM.SettingsSaved += () => _ = DashboardVM.RefreshServerStatusAsync();
 

@@ -1,4 +1,5 @@
-﻿using System.Net.Http;
+﻿using System.Diagnostics;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Text.Json;
 using NasConnector.Core.Services;
@@ -8,7 +9,8 @@ namespace NasConnector.Infrastructure.Updates;
 
 /// <summary>
 /// Prépare une lecture du dernier numéro publié sur GitHub. Aucun profil ni secret n'est envoyé.
-/// Le téléchargement et l'installation restent hors de cette classe.
+/// Peut aussi télécharger et lancer silencieusement le .msi de la dernière release quand une
+/// mise à jour automatique via Velopack n'est pas possible (installation MSI).
 /// </summary>
 public sealed class GitHubReleaseCatalog : IUpdateCatalog
 {
@@ -67,12 +69,14 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             }
 
             bool newer = remote.CompareTo(local) > 0;
+            string? msiUrl = TryReadAssetUrl(body, "NASConnector-Setup.msi", out string foundUrl) ? foundUrl : null;
             _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
                 ContactedServer = true,
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
+                MsiDownloadUrl = newer ? msiUrl : null,
                 Message = newer
                     ? "Une nouvelle version est disponible."
                     : "Aucune nouvelle mise à jour disponible."
@@ -97,6 +101,59 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             };
         }
     }
+
+    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
+            using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            {
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
+                using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await using FileStream file = File.Create(tempPath);
+                await response.Content.CopyToAsync(file, cancellationToken);
+            }
+
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                _logger?.Error("MAJ : chemin de l'executable introuvable, impossible de preparer le redemarrage.");
+                return false;
+            }
+
+            // Un script PowerShell detache fait le travail a notre place : attendre que msiexec
+            // termine REELLEMENT (pas juste le lancer), puis relancer l'application. Notre propre
+            // processus demarre ce script et peut se fermer tout de suite apres : il ne pourrait
+            // pas attendre msiexec lui-meme, puisque celui-ci doit remplacer nos propres fichiers
+            // une fois que nous aurons quitte.
+            string logPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.log");
+            string scriptPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.ps1");
+            string script =
+                "Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(tempPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait" + Environment.NewLine +
+                "Start-Process '" + EscapeSingleQuoted(exePath) + "'";
+            await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"{scriptPath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement du script d'installation + redemarrage.");
+            Process.Start(startInfo);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("MAJ : echec du telechargement ou du lancement de la mise a jour", ex);
+            return false;
+        }
+    }
+
+    private static string EscapeSingleQuoted(string value) => value.Replace("'", "''");
 
     public static bool TrySplitRepository(string? repository, out string owner, out string repo)
     {
@@ -144,6 +201,42 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
 
             tag = value.GetString() ?? string.Empty;
             return tag.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TryReadAssetUrl(string json, string assetName, out string url)
+    {
+        url = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                if (asset.TryGetProperty("name", out JsonElement nameEl) &&
+                    string.Equals(nameEl.GetString(), assetName, StringComparison.OrdinalIgnoreCase) &&
+                    asset.TryGetProperty("browser_download_url", out JsonElement urlEl))
+                {
+                    string? value = urlEl.GetString();
+                    if (string.IsNullOrWhiteSpace(value))
+                    {
+                        return false;
+                    }
+
+                    url = value;
+                    return true;
+                }
+            }
+
+            return false;
         }
         catch
         {
