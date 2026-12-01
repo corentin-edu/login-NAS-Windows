@@ -152,6 +152,12 @@ public class MainViewModel : ViewModelBase
             TrayMenuUpdateRequested?.Invoke();
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         };
+        DashboardVM.ServerOnlineStateChanged += (profileName, online) =>
+        {
+            _ = NotifyAsync(
+                $"NAS {profileName}",
+                online ? "est en ligne !" : "n'est plus en ligne.");
+        };
         ProfilesVM.ProfileSaved += profile =>
         {
             OnProfileSaved(profile);

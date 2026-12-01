@@ -100,6 +100,7 @@ public class DashboardViewModel : ViewModelBase
     private ActiveSessionState? _session;
     private readonly System.Windows.Threading.DispatcherTimer _serverPingTimer;
     private bool _isCheckingServerQuietly;
+    private bool? _lastKnownServerOnline;
 
     public ObservableCollection<DriveCardViewModel> DriveCards { get; } = new();
 
@@ -110,6 +111,7 @@ public class DashboardViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeProfile, value))
             {
+                _lastKnownServerOnline = null;
                 NotifyPresentation();
                 _ = RefreshServerStatusAsync();
             }
@@ -189,6 +191,7 @@ public class DashboardViewModel : ViewModelBase
     public RelayCommand OpenThisPcCommand { get; }
 
     public event Action? DriveStateChanged;
+    public event Action<string, bool>? ServerOnlineStateChanged;
 
     private void NotifyPresentation()
     {
@@ -253,7 +256,18 @@ public class DashboardViewModel : ViewModelBase
         _isCheckingServerQuietly = true;
         try
         {
-            IsServerOnline = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
+            bool online = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
+            IsServerOnline = online;
+
+            // Ne prevenir que lors d'un vrai changement d'etat, jamais au tout premier
+            // controle (_lastKnownServerOnline vaut alors null) : on ne sait pas encore
+            // ce qui a change par rapport a avant le demarrage de l'application.
+            if (_lastKnownServerOnline.HasValue && _lastKnownServerOnline.Value != online)
+            {
+                ServerOnlineStateChanged?.Invoke(ActiveProfile.Name, online);
+            }
+
+            _lastKnownServerOnline = online;
         }
         catch
         {
