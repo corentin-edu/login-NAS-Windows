@@ -261,13 +261,26 @@ public class SettingsViewModel : ViewModelBase
 
     public async Task CheckForUpdatesQuietlyAsync()
     {
-        if (!_updateInstaller.IsSupported) return;
+        if (_updateInstaller.IsSupported)
+        {
+            var update = await _updateInstaller.CheckAsync();
+            if (update != null)
+            {
+                await _updateInstaller.DownloadAsync();
+                UpdateStatus = $"Mise à jour {update.RemoteVersion} prête — sera appliquée au prochain démarrage.";
+                return;
+            }
+        }
 
-        var update = await _updateInstaller.CheckAsync();
-        if (update == null) return;
-
-        await _updateInstaller.DownloadAsync();
-        UpdateStatus = $"Mise à jour {update.RemoteVersion} prête — sera appliquée au prochain démarrage.";
+        // Velopack ne gere pas les installations MSI (ou n'a rien trouve) : on retombe sur
+        // la verification texte GitHub, seule a fonctionner dans ce cas, pour au moins
+        // signaler qu'une mise a jour existe au lieu de ne jamais rien dire.
+        UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+        _logger.Info($"MAJ silencieuse : textResult contacte={textResult.ContactedServer} disponible={textResult.UpdateAvailable} distante={textResult.RemoteVersion}");
+        if (textResult.UpdateAvailable && textResult.RemoteVersion != null)
+        {
+            UpdateStatus = $"Mise à jour {textResult.RemoteVersion} disponible — téléchargez-la depuis la page des releases GitHub.";
+        }
     }
 
     private async Task CheckForUpdatesAsync()

@@ -1,4 +1,4 @@
-namespace NasConnector.Core.Utilities;
+﻿namespace NasConnector.Core.Utilities;
 
 /// <summary>
 /// Version affichée de NAS Connector. Une finale 1.0.0 est plus récente que 1.0.0-beta.N.
@@ -26,17 +26,25 @@ public readonly record struct ProductVersion(int Major, int Minor, int Patch, bo
         string core = text.Trim();
         bool isBeta = false;
         int beta = 0;
-        int marker = core.IndexOf("-beta.", StringComparison.OrdinalIgnoreCase);
+        int marker = core.IndexOf("-beta", StringComparison.OrdinalIgnoreCase);
         if (marker >= 0)
         {
-            string tail = core[(marker + "-beta.".Length)..];
+            string tail = core[(marker + "-beta".Length)..];
             core = core[..marker];
-            if (!int.TryParse(tail, out beta) || beta < 1)
+            if (tail.Length == 0)
+            {
+                // Suffixe "-beta" seul (sans numero), tel que produit par le workflow
+                // d'auto-bump (vX.Y.Z-beta) : traite comme beta.0.
+                isBeta = true;
+            }
+            else if (tail.StartsWith('.') && int.TryParse(tail[1..], out beta) && beta >= 1)
+            {
+                isBeta = true;
+            }
+            else
             {
                 return false;
             }
-
-            isBeta = true;
         }
 
         string[] parts = core.Split('.');
