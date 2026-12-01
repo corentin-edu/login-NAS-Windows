@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -13,7 +13,7 @@ public class AboutViewModel : ViewModelBase
     private readonly ILoggerService _logger;
 
     public string AppName => "NAS Gestionnaire";
-    public string AppVersion => AppVersionInfo.Display;
+    public string AppVersion => AppVersionInfo.DisplayWithBetaTag;
     public string RuntimeInfo => RuntimeInformation.FrameworkDescription;
     public string OsInfo => DescribeWindows();
     public string ProcessArchitecture => RuntimeInformation.ProcessArchitecture == Architecture.X64

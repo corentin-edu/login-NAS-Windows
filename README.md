@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 <img src="src/NasConnector.App/Assets/logo-nas.png" alt="NAS Connector logo" width="90" />
 
@@ -30,7 +30,9 @@ Aucun script PowerShell, aucune ligne de commande.
 3. L'application s'installe dans votre profil (aucun droit admin requis), sauf si une ancienne version pour tous les utilisateurs est detectee auquel cas la mise a jour reste a ce niveau
 4. Elle apparaît dans le menu Démarrer sous **NAS Gestionnaire**
 
-> **Un souci pendant l'installation ?** Téléchargez aussi [NASConnector-Installer-journal.cmd](https://github.com/corentin-edu/login-NAS-Windows/releases/latest), placez-le dans le même dossier que le .msi, puis double-cliquez-le : il installe en générant un journal détaillé et l'ouvre automatiquement en cas d'échec.
+> **Un souci pendant l'installation ?** Téléchargez aussi [NASConnector-Installer-journal.cmd](https://github.com/corentin-edu/login-NAS-Windows/releases/latest), placez-le dans le même dossier que le .msi, puis double-cliquez-le (pas le .msi directement) : il débloque le fichier téléchargé, installe en générant un journal détaillé et l'ouvre automatiquement en cas d'échec.
+>
+> **L'installation semble bloquée longtemps ?** Vérifiez qu'une fenêtre n'attend pas derrière les autres (l'invite d'autorisation administrateur de Windows peut s'ouvrir hors du premier plan). Si vous installez le .msi directement sans le lanceur, faites d'abord clic droit sur le fichier → Propriétés → cochez « Débloquer » en bas → OK : un fichier téléchargé non débloqué peut déclencher une vérification de réputation Windows très lente selon l'antivirus et le réseau.
 >
 > **Une ancienne version bloque la mise à jour ?** Téléchargez [NASConnector-Diagnostic-Desinstallation.bat](https://github.com/corentin-edu/login-NAS-Windows/releases/latest) (et son .ps1, dans le même dossier) et double-cliquez le .bat : il ferme l'application si elle tourne, recherche toutes les installations existantes, les désinstalle, vérifie qu'il ne reste rien et écrit un rapport complet (NASConnector_Diagnostic_*.txt dans vos fichiers temporaires) qui s'ouvre automatiquement — à envoyer en cas de problème persistant.
 

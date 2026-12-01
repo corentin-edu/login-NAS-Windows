@@ -1,0 +1,38 @@
+﻿name: bump-beta-version
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  bump:
+    if: "!contains(github.event.head_commit.message, '[skip-version]')"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Bump version
+        id: bump
+        run: |
+          CSPROJ="src/NasConnector.App/NasConnector.App.csproj"
+          CURRENT=$(grep -oP '(?<=<Version>)[^<]+' "$CSPROJ")
+          MAJOR=$(echo "$CURRENT" | cut -d. -f1)
+          MINOR=$(echo "$CURRENT" | cut -d. -f2)
+          NEXT=$((MINOR + 1))
+          NEW_VERSION="$MAJOR.$NEXT"
+          sed -i "s#<Version>$CURRENT</Version>#<Version>$NEW_VERSION</Version>#" "$CSPROJ"
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/NasConnector.App/NasConnector.App.csproj
+          git commit -m "chore: bump version to v${{ steps.bump.outputs.new_version }} BETA [skip-version]"
+          git tag "v${{ steps.bump.outputs.new_version }}-beta"
+          git push origin HEAD:main
+          git push origin "v${{ steps.bump.outputs.new_version }}-beta"

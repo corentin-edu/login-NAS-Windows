@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 
 namespace NasConnector.App;
 
@@ -14,11 +14,16 @@ internal static class AppVersionInfo
 
             if (string.IsNullOrWhiteSpace(info))
             {
-                return "1.0.0-beta.1";
+                return "0.1";
             }
 
             int plus = info.IndexOf('+');
             return plus >= 0 ? info[..plus] : info;
         }
     }
+
+    // Vrai tant que le projet n'a pas atteint sa version officielle 1.0.
+    public static bool IsBeta => true;
+
+    public static string DisplayWithBetaTag => IsBeta ? $"{Display} BETA" : Display;
 }

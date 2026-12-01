@@ -28,7 +28,7 @@ public class MainViewModel : ViewModelBase
     private NavigationSection _currentSection = NavigationSection.Dashboard;
     private object? _currentView;
     private readonly ActiveSessionState _sessionState = new();
-    private string _windowTitle = "NAS Gestionnaire";
+    private string _windowTitle = $"NAS Gestionnaire v{AppVersionInfo.DisplayWithBetaTag}";
     private bool _openExplorerAfterConnect;
 
     public DashboardViewModel DashboardVM { get; }
