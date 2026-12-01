@@ -70,6 +70,14 @@ public partial class App : Application
         {
             logger.Error("Exception non gérée au niveau du Dispatcher UI", args.Exception);
             args.Handled = true;
+
+            // Race benigne connue : une fenetre recoit un appel (Show/Close/Visibility) pendant
+            // sa propre fermeture. Le journal suffit, rien a montrer a l'utilisateur.
+            if (args.Exception is InvalidOperationException && args.Exception.Message.Contains("en cours de fermeture"))
+            {
+                return;
+            }
+
             if (Current.MainWindow is not { IsLoaded: true })
                 return;
             try
