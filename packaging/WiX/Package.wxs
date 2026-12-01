@@ -2,13 +2,13 @@
   <Package
       Name="NAS Connector"
       Manufacturer="NAS Connector Project"
-      Version="1.0.0.3"
+      Version="1.0.0.4"
       UpgradeCode="E82F2493-2708-41E7-85FB-6E3E4B07B901"
-      Scope="perUser"
+      Scope="perUserOrMachine"
       Compressed="yes"
       Language="1036">
 
-    <SummaryInformation Description="Installation de NAS Connector 1.0.0-beta.2." />
+    <SummaryInformation Description="Installation de NAS Connector." />
     <MajorUpgrade
         DowngradeErrorMessage="Une version plus recente de NAS Connector est deja installee."
         AllowSameVersionUpgrades="yes" />
@@ -16,8 +16,20 @@
 
     <Icon Id="AppIcon" SourceFile="..\..\src\NasConnector.App\Assets\nas-connector.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPCOMMENTS" Value="NAS Connector 1.0.0-beta.2." />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+
+    <!--
+      Scope automatique, sans dialogue : une installation existante pour tous les
+      utilisateurs (anciennes versions) est detectee via sa cle HKLM. Si elle est
+      trouvee, la mise a jour reste pour tous les utilisateurs (une seule elevation
+      Windows, normale et attendue pour modifier une installation machine).
+      Sinon (poste neuf, ou installation existante pour l'utilisateur seul),
+      l'installation reste pour l'utilisateur courant : aucune elevation requise.
+    -->
+    <Property Id="EXISTING_MACHINE_INSTALL" Secure="yes">
+      <RegistrySearch Id="SearchMachineInstall" Root="HKLM" Key="Software\NAS Connector" Name="InstallLocation" Type="raw" />
+    </Property>
+    <SetProperty Id="ALLUSERS" Value="1" After="AppSearch" Condition="EXISTING_MACHINE_INSTALL" />
 
     <Property Id="WINDOWSBUILD">
       <RegistrySearch
@@ -41,21 +53,26 @@
     </StandardDirectory>
     <StandardDirectory Id="DesktopFolder" />
 
+    <!-- INSTALLFOLDER vaut par defaut le dossier utilisateur ; reroute vers Program Files
+         uniquement quand ALLUSERS a ete force a 1 ci-dessus (install machine detectee). -->
+    <SetDirectory Id="INSTALLFOLDER" Value="[ProgramFiles64Folder]NAS Connector" Condition="ALLUSERS" Sequence="both" />
+
     <Component Id="AppExe" Guid="6F2A9C1E-4B37-4E0A-9C55-2A1D7B0E4F11" Directory="INSTALLFOLDER">
       <File Id="NASConnectorExe" Source="..\..\publish\win-x64\NASConnector.exe" KeyPath="no" />
-      <RegistryValue Root="HKCU" Key="Software\NAS Connector" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
       <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
     </Component>
 
     <Component Id="StartMenuUser" Guid="8C4E1B72-0A55-4D3F-B6E2-91F0C3A57D28" Directory="UserProgramsFolder">
       <Shortcut Id="StartMenuUserSc" Name="NAS Gestionnaire" Description="Ouvrir NAS Gestionnaire" Target="[INSTALLFOLDER]NASConnector.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
       <RemoveFolder Id="RemoveUserPrograms" Directory="UserProgramsFolder" On="uninstall" />
-      <RegistryValue Root="HKCU" Key="Software\NAS Connector" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <Component Id="DesktopUser" Guid="3B91D6A4-7E28-4C15-A0F6-5D2C8E4B71A0" Directory="DesktopFolder">
       <Shortcut Id="DesktopUserSc" Name="NAS Gestionnaire" Description="Ouvrir NAS Gestionnaire" Target="[INSTALLFOLDER]NASConnector.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
-      <RegistryValue Root="HKCU" Key="Software\NAS Connector" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKMU" Key="Software\NAS Connector" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
     </Component>
 
     <Feature Id="MainFeature" Title="NAS Connector" Level="1" AllowAbsent="no" ConfigurableDirectory="INSTALLFOLDER" Description="Programme Windows. Aucun profil, serveur ou reglage n'est copie.">
