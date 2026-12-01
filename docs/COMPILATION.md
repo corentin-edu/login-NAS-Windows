@@ -1,4 +1,4 @@
-# Guide de Compilation et de Publication — NAS Connector
+﻿# Guide de Compilation et de Publication — NAS Connector
 
 Ce document décrit les prérequis et les étapes nécessaires pour compiler, tester et générer les packages de distribution de **NAS Connector**.
 
@@ -47,12 +47,12 @@ dotnet test NasConnector.sln -c Release
 
 ## 4. Modes de publication
 
-### Mode 1 — Exécutable unique autonome (Self-Contained) — *Recommandé pour l'utilisateur final*
+### Mode 1 — Autonome (Self-Contained) — *Utilise par le .msi officiel*
 Ce mode intègre le runtime .NET 10 Desktop x64 dans le package. L'utilisateur n'a besoin d'installer aucun prérequis sur son PC :
 ```text
-dotnet publish src/NasConnector.App/NasConnector.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish/win-x64
+dotnet publish src/NasConnector.App/NasConnector.App.csproj -c Release -r win-x64 --self-contained true -o publish/win-x64
 ```
-*Taille approximative :* ~85 Mo (autonome sans dépendance).
+*Taille approximative :* ~180 Mo sur disque, ~66 Mo une fois compresse dans le .msi. Important : ne pas ajouter -p:PublishSingleFile=true - Package.wxs embarque tous les fichiers du dossier publish/win-x64/, un executable unique romprait l'installateur.
 
 ### Mode 2 — Exécutable dépendant du runtime (Framework-Dependent) — *Pour administrateurs de parc*
 Destiné aux parcs d'entreprise disposant déjà du runtime .NET 10 Desktop déployé par GPO/Intune :

@@ -64,6 +64,14 @@
       <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
     </Component>
 
+    <!-- Publication autonome (self-contained) : toutes les DLL du runtime .NET et les ressources
+         satellites sont embarquees, l'utilisateur n'a plus besoin d'installer de runtime a part. -->
+    <ComponentGroup Id="RuntimeFiles" Directory="INSTALLFOLDER">
+      <Files Include="..\..\publish\win-x64\**">
+        <Exclude Files="..\..\publish\win-x64\NASConnector.exe" />
+      </Files>
+    </ComponentGroup>
+
     <Component Id="StartMenuUser" Guid="8C4E1B72-0A55-4D3F-B6E2-91F0C3A57D28" Directory="UserProgramsFolder">
       <Shortcut Id="StartMenuUserSc" Name="NAS Gestionnaire" Description="Ouvrir NAS Gestionnaire" Target="[INSTALLFOLDER]NASConnector.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
       <RemoveFolder Id="RemoveUserPrograms" Directory="UserProgramsFolder" On="uninstall" />
@@ -77,6 +85,7 @@
 
     <Feature Id="MainFeature" Title="NAS Connector" Level="1" AllowAbsent="no" ConfigurableDirectory="INSTALLFOLDER" Description="Programme Windows. Aucun profil, serveur ou reglage n'est copie.">
       <ComponentRef Id="AppExe" />
+      <ComponentGroupRef Id="RuntimeFiles" />
       <Feature Id="StartMenuFeature" Title="Raccourci du menu Demarrer" Level="1" AllowAdvertise="no" Description="Retrouver NAS Connector dans le menu Demarrer et la recherche Windows.">
         <ComponentRef Id="StartMenuUser" />
       </Feature>

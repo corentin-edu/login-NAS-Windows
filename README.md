@@ -23,7 +23,7 @@ Aucun script PowerShell, aucune ligne de commande.
 
 ## ⚡ Installation rapide
 
-> **Prérequis :** Windows 10 (build 19041+) ou Windows 11 · 64 bits · [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)
+> **Prérequis :** Windows 10 (build 19041+) ou Windows 11 · 64 bits. Aucun runtime à installer séparément, tout est inclus dans l'installateur.
 
 1. Cliquez sur le bouton **Télécharger** ci-dessus — le téléchargement démarre directement
 2. Double-cliquez sur **NASConnector-Setup.msi** pour lancer l'assistant
@@ -79,7 +79,7 @@ dotnet build NasConnector.sln
 ### Compiler l'installateur MSI
 
 ```cmd
-dotnet publish src/NasConnector.App -c Release -r win-x64 --self-contained false -o publish/win-x64
+dotnet publish src/NasConnector.App -c Release -r win-x64 --self-contained true -o publish/win-x64
 dotnet build packaging/WiX/NasConnector.Installer.wixproj -c Release
 ```
 
