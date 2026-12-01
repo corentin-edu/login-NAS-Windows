@@ -1,4 +1,4 @@
-namespace NasConnector.Core.Models;
+﻿namespace NasConnector.Core.Models;
 
 /// <summary>
 /// Préférences et réglages globaux de l'application NAS Connector.
@@ -21,9 +21,10 @@ public class AppSettings
     /// Si vrai, le bouton [✕] de fermeture minimise dans la zone de notification au lieu de quitter.
     /// </summary>
     /// <summary>
-    /// Faux par défaut : fermer la fenêtre quitte l'application. L'utilisateur peut choisir de la réduire près de l'horloge.
+    /// Vrai par défaut : une application qui gere des lecteurs reseau doit rester active
+    /// en arriere-plan. L'utilisateur peut la quitter depuis le menu de la zone de notification.
     /// </summary>
-    public bool MinimizeToTrayOnClose { get; set; } = false;
+    public bool MinimizeToTrayOnClose { get; set; } = true;
 
     /// <summary>
     /// Affiche une info-bulle près de l'horloge lors des montages et démontages.

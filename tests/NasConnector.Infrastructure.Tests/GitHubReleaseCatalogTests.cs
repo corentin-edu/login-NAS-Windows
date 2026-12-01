@@ -42,4 +42,25 @@ public class GitHubReleaseCatalogTests
         Assert.AreEqual("corentin-edu", owner);
         Assert.AreEqual("login-NAS-Windows", repo);
     }
+
+    [TestMethod]
+    public void AssetUrl_IsFoundByExactName()
+    {
+        string json = "{\"assets\":[{\"name\":\"NASConnector-Setup.msi\",\"browser_download_url\":\"https://example.com/msi\"}]}";
+
+        bool found = GitHubReleaseCatalog.TryReadAssetUrl(json, "NASConnector-Setup.msi", out string url);
+
+        Assert.IsTrue(found);
+        Assert.AreEqual("https://example.com/msi", url);
+    }
+
+    [TestMethod]
+    public void AssetUrl_NotFoundWhenNameDiffers()
+    {
+        string json = "{\"assets\":[{\"name\":\"autre-fichier.zip\",\"browser_download_url\":\"https://example.com/other\"}]}";
+
+        bool found = GitHubReleaseCatalog.TryReadAssetUrl(json, "NASConnector-Setup.msi", out _);
+
+        Assert.IsFalse(found);
+    }
 }

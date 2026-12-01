@@ -53,6 +53,12 @@ public partial class MainWindow : Window
             Dispatcher.Invoke(() => _trayManager.ShowNotification(title, message));
         };
 
+        _viewModel.RestartForUpdateRequested += () => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _isExplicitExit = true;
+            Close();
+        }));
+
         _viewModel.TrayMenuUpdateRequested += () =>
         {
             Dispatcher.Invoke(() =>

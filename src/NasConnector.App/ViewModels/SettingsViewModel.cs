@@ -41,28 +41,56 @@ public class SettingsViewModel : ViewModelBase
         }
     }
 
+    // Ces cases a cocher s'enregistrent toute seules des qu'on les change, comme le
+    // bouton clair/sombre le fait deja ailleurs : sans ca, cocher une case sans cliquer
+    // ensuite sur le bouton Enregistrer ne faisait jamais rien (bug deja rencontre avec
+    // l'option Rester pres de l'horloge).
     public bool StartWithWindows
     {
         get => _startWithWindows;
-        set => SetProperty(ref _startWithWindows, value);
+        set
+        {
+            if (SetProperty(ref _startWithWindows, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool MinimizeToTrayOnClose
     {
         get => _minimizeToTrayOnClose;
-        set => SetProperty(ref _minimizeToTrayOnClose, value);
+        set
+        {
+            if (SetProperty(ref _minimizeToTrayOnClose, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool ShowNotifications
     {
         get => _showNotifications;
-        set => SetProperty(ref _showNotifications, value);
+        set
+        {
+            if (SetProperty(ref _showNotifications, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public bool ShowDriveCapacityInfo
     {
         get => _showDriveCapacityInfo;
-        set => SetProperty(ref _showDriveCapacityInfo, value);
+        set
+        {
+            if (SetProperty(ref _showDriveCapacityInfo, value))
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
     }
 
     public int NetworkTimeoutMs
@@ -309,6 +337,12 @@ public class SettingsViewModel : ViewModelBase
         var update = await _updateInstaller.CheckAsync();
         if (update == null)
         {
+            if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
+            {
+                await OfferMsiSelfUpdateAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl);
+                return;
+            }
+
             UpdateStatus = textResult.UpdateAvailable && textResult.RemoteVersion != null
                 ? $"Mise à jour {textResult.RemoteVersion} disponible, mais l'installation automatique n'est pas possible pour cette installation. Téléchargez-la depuis la page des releases GitHub."
                 : "Vous êtes à jour.";
@@ -330,6 +364,34 @@ public class SettingsViewModel : ViewModelBase
         UpdateStatus = "Téléchargement…";
         await _updateInstaller.DownloadAsync(new Progress<int>(p => UpdateStatus = $"Téléchargement… {p}%"));
         _updateInstaller.ApplyAndRestart();
+    }
+
+    public event Action? RestartForUpdateRequested;
+
+    private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl)
+    {
+        var confirm = AppDialog.Show(
+            $"Mise à jour {remoteVersion} disponible. La telecharger et l'installer maintenant ?\n\nL'application va se fermer puis se relancer automatiquement.",
+            "Mise à jour disponible",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Information);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            UpdateStatus = $"Mise à jour {remoteVersion} disponible — installation reportée.";
+            return;
+        }
+
+        UpdateStatus = "Téléchargement...";
+        bool ok = await _updateCatalog.DownloadAndLaunchMsiUpdateAsync(msiDownloadUrl);
+        if (!ok)
+        {
+            UpdateStatus = "Le telechargement ou le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            return;
+        }
+
+        UpdateStatus = "Installation en cours, l'application va se fermer...";
+        RestartForUpdateRequested?.Invoke();
     }
 
     private async Task CheckMigrationAsync()
