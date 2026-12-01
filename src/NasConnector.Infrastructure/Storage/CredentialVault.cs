@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Security;
 using NasConnector.Core.Services;
 using NasConnector.Infrastructure.Win32;
@@ -8,6 +8,12 @@ namespace NasConnector.Infrastructure.Storage;
 public class CredentialVault : ICredentialVault
 {
     private const string TargetPrefix = "NASConnector:";
+    private readonly ILoggerService? _logger;
+
+    public CredentialVault(ILoggerService? logger = null)
+    {
+        _logger = logger;
+    }
 
     public static string FormatTargetName(Guid profileId) => $"{TargetPrefix}{profileId:D}";
 
@@ -40,10 +46,21 @@ public class CredentialVault : ICredentialVault
                 TargetAlias = IntPtr.Zero
             };
 
-            return Advapi32Native.CredWrite(ref cred, 0);
+            bool ok = Advapi32Native.CredWrite(ref cred, 0);
+            if (ok)
+            {
+                _logger?.Info("Identifiants enregistres dans le Gestionnaire d'identifiants Windows.");
+            }
+            else
+            {
+                _logger?.Warning($"Echec CredWrite (code Win32 {Marshal.GetLastWin32Error()}).");
+            }
+
+            return ok;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.Error("Exception lors de l'enregistrement des identifiants.", ex);
             return false;
         }
         finally
@@ -62,6 +79,7 @@ public class CredentialVault : ICredentialVault
         string targetName = FormatTargetName(profileId);
         if (!Advapi32Native.CredRead(targetName, Advapi32Native.CRED_TYPE_GENERIC, 0, out IntPtr credPtr))
         {
+            _logger?.Info("Aucun identifiant enregistre pour ce profil (CredRead negatif).");
             return false;
         }
 
@@ -87,8 +105,9 @@ public class CredentialVault : ICredentialVault
 
             return true;
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.Error("Exception lors de la lecture des identifiants.", ex);
             return false;
         }
         finally
@@ -100,7 +119,13 @@ public class CredentialVault : ICredentialVault
     public bool DeleteCredential(Guid profileId)
     {
         string targetName = FormatTargetName(profileId);
-        return Advapi32Native.CredDelete(targetName, Advapi32Native.CRED_TYPE_GENERIC, 0);
+        bool ok = Advapi32Native.CredDelete(targetName, Advapi32Native.CRED_TYPE_GENERIC, 0);
+        if (!ok)
+        {
+            _logger?.Warning($"Echec CredDelete (code Win32 {Marshal.GetLastWin32Error()}).");
+        }
+
+        return ok;
     }
 }
 

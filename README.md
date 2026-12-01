@@ -30,6 +30,8 @@ Aucun script PowerShell, aucune ligne de commande.
 3. L'application s'installe dans votre profil (aucun droit admin requis), sauf si une ancienne version pour tous les utilisateurs est detectee auquel cas la mise a jour reste a ce niveau
 4. Elle apparaît dans le menu Démarrer sous **NAS Gestionnaire**
 
+> **Un souci pendant l'installation ?** Téléchargez aussi [NASConnector-Installer-journal.cmd](https://github.com/corentin-edu/login-NAS-Windows/releases/latest), placez-le dans le même dossier que le .msi, puis double-cliquez-le : il installe en générant un journal détaillé et l'ouvre automatiquement en cas d'échec.
+
 ---
 
 ## ✨ Fonctionnalités

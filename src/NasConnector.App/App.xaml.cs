@@ -32,6 +32,7 @@ public partial class App : Application
     private const string PipeName = "NASConnector_IPC_v1";
     private MainViewModel? _mainVm;
     private CancellationTokenSource? _ipcCts;
+    private ILoggerService? _appLogger;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -47,6 +48,7 @@ public partial class App : Application
         if (!createdNew)
         {
             _singleInstanceMutex = null;
+            new FileLoggerService().Info("Instance deja en cours d'execution detectee (mutex) : transfert des arguments via le pipe IPC.");
             TryForwardToRunningInstance(e.Args);
             Shutdown();
             return;
@@ -54,6 +56,7 @@ public partial class App : Application
 
         // 2. Logger partagé — créé avant les handlers pour éviter plusieurs instances concurrentes
         ILoggerService logger = new FileLoggerService();
+        _appLogger = logger;
 
         AppDomain.CurrentDomain.UnhandledException += (s, args) =>
         {
@@ -83,7 +86,7 @@ public partial class App : Application
 
         IProfileRepository profileRepo = new JsonProfileRepository(logger);
         ISmbService smbService = new Win32SmbService(logger);
-        ICredentialVault credentialVault = new CredentialVault();
+        ICredentialVault credentialVault = new CredentialVault(logger);
         IDriveCapacityService capacityService = new DriveCapacityService(smbService);
         INetworkDiagnosticService diagnosticService = new NetworkDiagnosticService(smbService);
         IMigrationService migrationService = new MigrationService(profileRepo, logger);
@@ -230,6 +233,7 @@ public partial class App : Application
                     string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     if (LaunchRequest.TryParse(parts, out LaunchRequest? req) && req != null)
                     {
+                        _appLogger?.Info($"Requete IPC recue d'une 2e instance : action={req.Action} profil={req.ProfileId}");
                         await Dispatcher.InvokeAsync(() => _mainVm.HandleIpcLaunch(req));
                     }
                 }
