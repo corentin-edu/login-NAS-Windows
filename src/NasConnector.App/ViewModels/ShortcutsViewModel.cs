@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Windows;
 using NasConnector.App.Services;
 using NasConnector.Core.Models;
@@ -9,6 +9,7 @@ namespace NasConnector.App.ViewModels;
 public class ShortcutsViewModel : ViewModelBase
 {
     private readonly IProfileRepository _profiles;
+    private readonly ILoggerService? _logger;
     private AppSettings _settings = new();
     private ManagedShortcut? _selected;
     private string _name = string.Empty;
@@ -16,9 +17,10 @@ public class ShortcutsViewModel : ViewModelBase
     private Guid _profileId;
     private string _status = "Les raccourcis sont des fichiers du Bureau. Ils ne contiennent pas de mot de passe.";
 
-    public ShortcutsViewModel(IProfileRepository profiles)
+    public ShortcutsViewModel(IProfileRepository profiles, ILoggerService? logger = null)
     {
         _profiles = profiles;
+        _logger = logger;
         SaveCommand = new AsyncRelayCommand(SaveAsync);
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => Selected != null);
         RecreateCommand = new AsyncRelayCommand(RecreateAsync, () => Selected != null);
@@ -148,6 +150,7 @@ public class ShortcutsViewModel : ViewModelBase
         shortcut.Action = Action;
         shortcut.ProfileId = ProfileId;
         ShortcutStore.Write(shortcut);
+        _logger?.Info($"Raccourci '{shortcut.Name}' ({shortcut.Action}) ecrit sur le Bureau.");
         if (Selected == null)
         {
             _settings.Shortcuts.Add(shortcut);
@@ -175,6 +178,7 @@ public class ShortcutsViewModel : ViewModelBase
             return;
         }
 
+        _logger?.Info($"Raccourci '{Selected.Name}' supprime.");
         ShortcutStore.DeleteLink(Selected);
         _settings.Shortcuts.Remove(Selected);
         Shortcuts.Remove(Selected);

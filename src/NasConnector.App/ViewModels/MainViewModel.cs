@@ -112,7 +112,7 @@ public class MainViewModel : ViewModelBase
         DashboardVM.BindSession(_sessionState);
         ProfilesVM = new ProfilesViewModel(profileRepository, diagnosticService, smbService, logger);
         DiagnosticsVM = new DiagnosticsViewModel(diagnosticService, profileRepository, logger);
-        ShortcutsVM = new ShortcutsViewModel(profileRepository);
+        ShortcutsVM = new ShortcutsViewModel(profileRepository, logger);
         SettingsVM = new SettingsViewModel(profileRepository, migrationService, updateCatalog, updateInstaller, logger);
         HelpVM = new HelpViewModel();
         AboutVM = new AboutViewModel(logger);
@@ -170,9 +170,12 @@ public class MainViewModel : ViewModelBase
         NasProfile? launched = null;
         if (launch != null)
         {
-            launched = ProfilesVM.Profiles.FirstOrDefault(profile => profile.Id == launch.ProfileId)
-                ?? ProfilesVM.Profiles.FirstOrDefault(p => p.IsDefault)
-                ?? ProfilesVM.Profiles.FirstOrDefault();
+            launched = ProfilesVM.Profiles.FirstOrDefault(profile => profile.Id == launch.ProfileId);
+            if (launched == null)
+            {
+                _logger.Warning($"Raccourci : profil {launch.ProfileId} introuvable, repli sur le profil par defaut.");
+                launched = ProfilesVM.Profiles.FirstOrDefault(p => p.IsDefault) ?? ProfilesVM.Profiles.FirstOrDefault();
+            }
         }
 
         await ShortcutsVM.LoadAsync();
@@ -206,6 +209,7 @@ public class MainViewModel : ViewModelBase
 
     public void HandleIpcLaunch(LaunchRequest launch)
     {
+        _logger.Info($"IPC : action={launch.Action} profil={launch.ProfileId} recue d'une 2e instance, fenetre ramenee au premier plan.");
         if (System.Windows.Application.Current?.MainWindow is System.Windows.Window w)
         {
             w.Show();
