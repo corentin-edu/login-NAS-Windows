@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly IProfileRepository _profileRepository;
     private readonly TrayIconManager _trayManager;
     private bool _isExplicitExit;
+    private bool _closeHandlingInProgress;
 
     public MainWindow(MainViewModel viewModel, IProfileRepository profileRepository)
     {
@@ -167,24 +168,43 @@ public partial class MainWindow : Window
             return;
         }
 
-        // L'annulation doit être posée tout de suite : après un await, WPF a déjà poursuivi la fermeture.
-        e.Cancel = true;
-        var settings = await _profileRepository.LoadSettingsAsync();
-        if (settings.MinimizeToTrayOnClose)
+        // Un second appel (double clic sur la croix, ou fermeture demandee depuis la zone de
+        // notification pendant le chargement des reglages ci-dessous) ne doit rien refaire :
+        // sans cette garde, Hide()/Close() pouvaient s'executer deux fois sur la meme fenetre
+        // et declencher "objet Window en cours de fermeture".
+        if (_closeHandlingInProgress)
         {
-            Hide();
-            if (settings.ShowNotifications)
-            {
-                _trayManager.ShowNotification(
-                    "NAS Gestionnaire",
-                    "L'application continue de fonctionner en arrière-plan dans la zone de notification.");
-            }
+            e.Cancel = true;
             return;
         }
 
-        _isExplicitExit = true;
-        _trayManager.Dispose();
-        Close();
+        _closeHandlingInProgress = true;
+        try
+        {
+            // L'annulation doit être posée tout de suite : après un await, WPF a déjà poursuivi la fermeture.
+            e.Cancel = true;
+            var settings = await _profileRepository.LoadSettingsAsync();
+            if (settings.MinimizeToTrayOnClose)
+            {
+                Hide();
+                if (settings.ShowNotifications)
+                {
+                    _trayManager.ShowNotification(
+                        "NAS Gestionnaire",
+                        "L'application continue de fonctionner en arrière-plan dans la zone de notification.");
+                }
+
+                return;
+            }
+
+            _isExplicitExit = true;
+            _trayManager.Dispose();
+            Close();
+        }
+        finally
+        {
+            _closeHandlingInProgress = false;
+        }
     }
 }
 
