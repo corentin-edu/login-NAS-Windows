@@ -27,6 +27,7 @@ public class SettingsViewModel : ViewModelBase
     private string _updateStatus = "Aucune vérification n'a été lancée.";
     private readonly IUpdateCatalog _updateCatalog;
     private readonly IUpdateInstaller _updateInstaller;
+    private bool _isLoadingSettings;
 
     public string SelectedTheme
     {
@@ -50,7 +51,7 @@ public class SettingsViewModel : ViewModelBase
         get => _startWithWindows;
         set
         {
-            if (SetProperty(ref _startWithWindows, value))
+            if (SetProperty(ref _startWithWindows, value) && !_isLoadingSettings)
             {
                 _ = SaveQuietlyAsync();
             }
@@ -62,7 +63,7 @@ public class SettingsViewModel : ViewModelBase
         get => _minimizeToTrayOnClose;
         set
         {
-            if (SetProperty(ref _minimizeToTrayOnClose, value))
+            if (SetProperty(ref _minimizeToTrayOnClose, value) && !_isLoadingSettings)
             {
                 _ = SaveQuietlyAsync();
             }
@@ -74,7 +75,7 @@ public class SettingsViewModel : ViewModelBase
         get => _showNotifications;
         set
         {
-            if (SetProperty(ref _showNotifications, value))
+            if (SetProperty(ref _showNotifications, value) && !_isLoadingSettings)
             {
                 _ = SaveQuietlyAsync();
             }
@@ -86,7 +87,7 @@ public class SettingsViewModel : ViewModelBase
         get => _showDriveCapacityInfo;
         set
         {
-            if (SetProperty(ref _showDriveCapacityInfo, value))
+            if (SetProperty(ref _showDriveCapacityInfo, value) && !_isLoadingSettings)
             {
                 _ = SaveQuietlyAsync();
             }
@@ -149,12 +150,19 @@ public class SettingsViewModel : ViewModelBase
     {
         _settings = await _profileRepository.LoadSettingsAsync();
 
+        // _isLoadingSettings empeche les setters ci-dessous de declencher une sauvegarde
+        // prematuree : sans ca, le premier setter dont la valeur chargee differe du defaut
+        // du champ ViewModel lancait un SaveQuietlyAsync() avant que les reglages suivants
+        // de cette liste soient assignes, et ecrasait definitivement leurs valeurs
+        // enregistrees par les defauts encore en place a cet instant.
+        _isLoadingSettings = true;
         SelectedTheme = _settings.Theme;
         StartWithWindows = _settings.StartWithWindows;
         MinimizeToTrayOnClose = _settings.MinimizeToTrayOnClose;
         ShowNotifications = _settings.ShowNotifications;
         ShowDriveCapacityInfo = _settings.ShowDriveCapacityInfo;
         NetworkTimeoutMs = _settings.NetworkTimeoutMs;
+        _isLoadingSettings = false;
         UpdateStatus = string.IsNullOrWhiteSpace(UpdateSource.Repository)
             ? "L'adresse de mise à jour sera intégrée plus tard. Aucune demande n'est envoyée."
             : string.Empty;
