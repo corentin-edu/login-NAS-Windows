@@ -102,18 +102,41 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
     }
 
-    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    private static string UpdateCacheDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NASConnector", "updates");
+
+    public async Task<string?> DownloadMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
     {
         try
         {
-            string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
-            using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            Directory.CreateDirectory(UpdateCacheDirectory);
+            // Chemin stable (pas de Guid) : reutilisable entre deux demarrages de l'app pour
+            // eviter de retelecharger le meme .msi deja en cache.
+            string path = Path.Combine(UpdateCacheDirectory, "NASConnector-Update.msi");
+            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
+            using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            await using FileStream file = File.Create(path);
+            await response.Content.CopyToAsync(file, cancellationToken);
+            _logger?.Info($"MAJ : .msi telecharge et mis en cache vers {path}.");
+            return path;
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("MAJ : echec du telechargement du .msi", ex);
+            return null;
+        }
+    }
+
+    public async Task<bool> LaunchMsiInstallerAsync(string msiPath, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (!File.Exists(msiPath))
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
-                using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
-                response.EnsureSuccessStatusCode();
-                await using FileStream file = File.Create(tempPath);
-                await response.Content.CopyToAsync(file, cancellationToken);
+                _logger?.Error($"MAJ : le .msi en cache {msiPath} est introuvable, installation annulee.");
+                return false;
             }
 
             string? exePath = Environment.ProcessPath;
@@ -131,7 +154,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             string logPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.log");
             string scriptPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.ps1");
             string script =
-                "Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(tempPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait" + Environment.NewLine +
+                "Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(msiPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait" + Environment.NewLine +
                 "Start-Process '" + EscapeSingleQuoted(exePath) + "'";
             await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
 
@@ -142,13 +165,13 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement du script d'installation + redemarrage.");
+            _logger?.Info($"MAJ : lancement du script d'installation depuis {msiPath} + redemarrage.");
             Process.Start(startInfo);
             return true;
         }
         catch (Exception ex)
         {
-            _logger?.Error("MAJ : echec du telechargement ou du lancement de la mise a jour", ex);
+            _logger?.Error("MAJ : echec du lancement de l'installation du .msi", ex);
             return false;
         }
     }

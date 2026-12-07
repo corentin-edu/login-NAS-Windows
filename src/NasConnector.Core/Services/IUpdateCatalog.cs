@@ -20,9 +20,15 @@ public interface IUpdateCatalog
     Task<UpdateCheckResult> CheckAsync(string? repository, string currentVersion, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Telecharge le .msi vers un dossier temporaire puis lance une installation silencieuse
-    /// (msiexec /qn) dans un processus detache. Renvoie false si le telechargement ou le
-    /// lancement echoue. L'appelant doit fermer l'application ensuite pour liberer les fichiers.
+    /// Telecharge le .msi vers un emplacement de cache stable (reutilisable d'un demarrage a
+    /// l'autre) et renvoie son chemin local, ou null en cas d'echec.
     /// </summary>
-    Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default);
+    Task<string?> DownloadMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lance une installation silencieuse (msiexec /qn) du .msi deja telecharge a ce chemin,
+    /// puis relance l'application, dans un processus detache. Renvoie false si le lancement
+    /// echoue. L'appelant doit fermer l'application ensuite pour liberer les fichiers.
+    /// </summary>
+    Task<bool> LaunchMsiInstallerAsync(string msiPath, CancellationToken cancellationToken = default);
 }
