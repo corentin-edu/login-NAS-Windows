@@ -347,7 +347,7 @@ public class SettingsViewModel : ViewModelBase
         {
             if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
             {
-                await OfferMsiSelfUpdateAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl);
+                await OfferMsiSelfUpdateAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.MsiSha256);
                 return;
             }
 
@@ -376,7 +376,7 @@ public class SettingsViewModel : ViewModelBase
 
     public event Action? RestartForUpdateRequested;
 
-    private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl)
+    private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl, string? msiSha256)
     {
         _logger.Info($"MAJ : proposition d'auto-installation pour la version {remoteVersion} ({msiDownloadUrl}).");
         var confirm = AppDialog.Show(
@@ -394,11 +394,11 @@ public class SettingsViewModel : ViewModelBase
 
         _logger.Info("MAJ : telechargement du .msi accepte par l'utilisateur, demarrage.");
         UpdateStatus = "Téléchargement...";
-        bool ok = await _updateCatalog.DownloadAndLaunchMsiUpdateAsync(msiDownloadUrl);
+        bool ok = await _updateCatalog.DownloadAndLaunchMsiUpdateAsync(msiDownloadUrl, msiSha256);
         if (!ok)
         {
-            _logger.Error("MAJ : echec du telechargement ou du lancement du script d'auto-installation.");
-            UpdateStatus = "Le telechargement ou le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            _logger.Error("MAJ : echec du telechargement, de la verification d'integrite ou du lancement du script d'auto-installation.");
+            UpdateStatus = "La mise a jour a echoue ou n'a pas pu etre verifiee. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
             return;
         }
 

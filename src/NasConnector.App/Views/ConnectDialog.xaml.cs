@@ -19,6 +19,8 @@ public partial class ConnectDialog : Window
             Close();
         };
 
+        Closed += (s, e) => _viewModel.Dispose();
+
         Loaded += (s, e) =>
         {
             if (string.IsNullOrWhiteSpace(TxtUsername.Text))

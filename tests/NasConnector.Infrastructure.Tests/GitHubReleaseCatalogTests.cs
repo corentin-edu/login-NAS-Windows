@@ -63,4 +63,32 @@ public class GitHubReleaseCatalogTests
 
         Assert.IsFalse(found);
     }
+
+    [TestMethod]
+    public void AssetDigest_IsFoundAndStrippedOfSha256Prefix()
+    {
+        string hash = new string('a', 64);
+        string json = "{\"assets\":[{\"name\":\"NASConnector-Setup.msi\",\"digest\":\"sha256:" + hash + "\"}]}";
+
+        bool found = GitHubReleaseCatalog.TryReadAssetDigest(json, "NASConnector-Setup.msi", out string sha256);
+
+        Assert.IsTrue(found);
+        Assert.AreEqual(hash, sha256);
+    }
+
+    [TestMethod]
+    public void AssetDigest_RejectsWrongAlgorithmOrMalformedHash()
+    {
+        string json = "{\"assets\":[{\"name\":\"NASConnector-Setup.msi\",\"digest\":\"md5:" + new string('a', 32) + "\"}]}";
+
+        Assert.IsFalse(GitHubReleaseCatalog.TryReadAssetDigest(json, "NASConnector-Setup.msi", out _));
+    }
+
+    [TestMethod]
+    public void AssetDigest_NotFoundWhenMissing()
+    {
+        string json = "{\"assets\":[{\"name\":\"NASConnector-Setup.msi\",\"browser_download_url\":\"https://example.com/msi\"}]}";
+
+        Assert.IsFalse(GitHubReleaseCatalog.TryReadAssetDigest(json, "NASConnector-Setup.msi", out _));
+    }
 }

@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 using NasConnector.Core.Services;
 using NasConnector.Core.Utilities;
+using NasConnector.Infrastructure.Win32;
 
 namespace NasConnector.Infrastructure.Updates;
 
@@ -70,6 +72,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
 
             bool newer = remote.CompareTo(local) > 0;
             string? msiUrl = TryReadAssetUrl(body, "NASConnector-Setup.msi", out string foundUrl) ? foundUrl : null;
+            string? msiSha256 = TryReadAssetDigest(body, "NASConnector-Setup.msi", out string foundDigest) ? foundDigest : null;
             _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
@@ -77,6 +80,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
                 MsiDownloadUrl = newer ? msiUrl : null,
+                MsiSha256 = newer ? msiSha256 : null,
                 Message = newer
                     ? "Une nouvelle version est disponible."
                     : "Aucune nouvelle mise à jour disponible."
@@ -102,11 +106,11 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
     }
 
-    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, string? expectedSha256, CancellationToken cancellationToken = default)
     {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
         try
         {
-            string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
             using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
             {
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
@@ -116,10 +120,17 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 await response.Content.CopyToAsync(file, cancellationToken);
             }
 
+            if (!await VerifyDownloadedMsiAsync(tempPath, expectedSha256, cancellationToken))
+            {
+                DeleteQuietly(tempPath);
+                return false;
+            }
+
             string? exePath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(exePath))
             {
                 _logger?.Error("MAJ : chemin de l'executable introuvable, impossible de preparer le redemarrage.");
+                DeleteQuietly(tempPath);
                 return false;
             }
 
@@ -149,7 +160,68 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         catch (Exception ex)
         {
             _logger?.Error("MAJ : echec du telechargement ou du lancement de la mise a jour", ex);
+            DeleteQuietly(tempPath);
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Verifie l'integrite du .msi deja telecharge : d'abord son empreinte SHA-256 (fournie par
+    /// l'API GitHub Releases), puis sa signature Authenticode si le fichier en porte une. Un
+    /// .msi non signe est accepte (ce projet n'est pas encore signe), mais une empreinte
+    /// incorrecte ou une signature invalide bloquent toujours l'installation.
+    /// </summary>
+    private async Task<bool> VerifyDownloadedMsiAsync(string filePath, string? expectedSha256, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(expectedSha256))
+        {
+            string actualSha256;
+            await using (FileStream stream = File.OpenRead(filePath))
+            {
+                byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken);
+                actualSha256 = Convert.ToHexString(hash).ToLowerInvariant();
+            }
+
+            if (!string.Equals(actualSha256, expectedSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger?.Error($"MAJ : empreinte SHA-256 du .msi telecharge invalide (attendue {expectedSha256}, obtenue {actualSha256}). Installation refusee.");
+                return false;
+            }
+
+            _logger?.Info("MAJ : empreinte SHA-256 du .msi verifiee avec succes.");
+        }
+        else
+        {
+            _logger?.Warning("MAJ : aucune empreinte SHA-256 fournie par GitHub pour ce .msi, verification d'integrite ignoree.");
+        }
+
+        AuthenticodeStatus signature = WinTrustNative.Verify(filePath);
+        switch (signature)
+        {
+            case AuthenticodeStatus.Invalid:
+                _logger?.Error("MAJ : signature Authenticode du .msi invalide ou alteree. Installation refusee.");
+                return false;
+            case AuthenticodeStatus.Valid:
+                _logger?.Info("MAJ : signature Authenticode du .msi valide.");
+                return true;
+            default: // Unsigned : limitation connue du projet, pas une regression de cette verification.
+                _logger?.Warning("MAJ : le .msi n'est pas signe (Authenticode). Seule l'empreinte SHA-256 protege cette installation.");
+                return true;
+        }
+    }
+
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Le fichier temporaire sera nettoye plus tard par Windows ; rien de plus a faire ici.
         }
     }
 
@@ -234,6 +306,52 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                     url = value;
                     return true;
                 }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TryReadAssetDigest(string json, string assetName, out string sha256)
+    {
+        sha256 = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                if (!asset.TryGetProperty("name", out JsonElement nameEl) ||
+                    !string.Equals(nameEl.GetString(), assetName, StringComparison.OrdinalIgnoreCase) ||
+                    !asset.TryGetProperty("digest", out JsonElement digestEl))
+                {
+                    continue;
+                }
+
+                // Format GitHub : "sha256:<64 caracteres hexadecimaux>".
+                string? digest = digestEl.GetString();
+                const string prefix = "sha256:";
+                if (digest == null || !digest.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                string hex = digest[prefix.Length..];
+                if (hex.Length != 64 || !hex.All(Uri.IsHexDigit))
+                {
+                    return false;
+                }
+
+                sha256 = hex;
+                return true;
             }
 
             return false;
