@@ -2,7 +2,7 @@
   <Package
       Name="NAS Connector"
       Manufacturer="NAS Connector Project"
-      Version="0.5.4.0"
+      Version="0.5.5.0"
       UpgradeCode="E82F2493-2708-41E7-85FB-6E3E4B07B901"
       Scope="perUser"
       Compressed="yes"

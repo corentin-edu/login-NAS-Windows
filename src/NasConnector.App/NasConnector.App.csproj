@@ -11,7 +11,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\nas-connector.ico</ApplicationIcon>
     <Description>Application officielle Windows pour la connexion et la gestion de lecteurs réseau NAS.</Description>
-    <Version>0.5.4</Version>
+    <Version>0.5.5</Version>
   </PropertyGroup>
 
   <ItemGroup>
