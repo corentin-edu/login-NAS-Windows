@@ -57,6 +57,15 @@
                 <Button Content="Vérifier les mises à jour" Style="{StaticResource PrimaryButton}"
                         Command="{Binding DataContext.SettingsVM.CheckForUpdatesCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                 <TextBlock Text="{Binding DataContext.SettingsVM.UpdateStatus, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,12,0,8" />
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" Content=""
+                              IsChecked="{Binding DataContext.SettingsVM.AutoInstallUpdates, RelativeSource={RelativeSource AncestorType=Window}}" />
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="Installation automatique" FontWeight="SemiBold" />
+                        <TextBlock Text="Télécharge les mises à jour en arrière-plan et les installe seule, à la fermeture ou au prochain démarrage de l'application." Style="{StaticResource Hint}" Margin="0" />
+                    </StackPanel>
+                </DockPanel>
             </StackPanel>
         </Border>
         <WrapPanel>

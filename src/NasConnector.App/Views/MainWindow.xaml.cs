@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly TrayIconManager _trayManager;
     private bool _isExplicitExit;
     private bool _closeHandlingInProgress;
+    private bool _isUpdateRestart;
 
     public MainWindow(MainViewModel viewModel, IProfileRepository profileRepository)
     {
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
         _viewModel.RestartForUpdateRequested += () => Dispatcher.BeginInvoke(new Action(() =>
         {
             _isExplicitExit = true;
+            _isUpdateRestart = true;
             Close();
         }));
 
@@ -169,6 +171,14 @@ public partial class MainWindow : Window
     {
         if (_isExplicitExit)
         {
+            // Si cette fermeture definitive n'est pas elle-meme le redemarrage d'une mise a
+            // jour (sinon on reinstallerait deux fois), on verifie une derniere fois une MAJ
+            // prete, avant que les fichiers de l'application ne deviennent inaccessibles.
+            if (!_isUpdateRestart)
+            {
+                await _viewModel.SettingsVM.InstallPendingUpdateOnExitAsync();
+            }
+
             _trayManager.Dispose();
             base.OnClosing(e);
             return;
@@ -200,6 +210,10 @@ public partial class MainWindow : Window
                         "L'application continue de fonctionner en arrière-plan dans la zone de notification.");
                 }
 
+                // Fermer la fenetre (meme reduite dans la zone de notification) est un bon
+                // moment pour verifier/mettre en cache une MAJ ; si une installation
+                // automatique etait deja prete, ceci referme reellement puis relance l'app.
+                _ = _viewModel.SettingsVM.CheckForUpdatesQuietlyAsync();
                 return;
             }
 

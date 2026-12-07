@@ -54,5 +54,21 @@ public class AppSettings
     public bool DefaultShortcutsCreated { get; set; }
 
     public List<ManagedShortcut> Shortcuts { get; set; } = new();
+
+    /// <summary>
+    /// Si vrai, le .msi de mise à jour déjà téléchargé en arrière-plan s'installe tout seul
+    /// (sans confirmation) au prochain démarrage ou à la fermeture de l'application.
+    /// </summary>
+    public bool AutoInstallUpdates { get; set; } = false;
+
+    /// <summary>
+    /// Version du .msi actuellement mis en cache localement, prêt à être installé.
+    /// </summary>
+    public string? PendingUpdateVersion { get; set; }
+
+    /// <summary>
+    /// Chemin local du .msi déjà téléchargé pour PendingUpdateVersion.
+    /// </summary>
+    public string? PendingUpdateMsiPath { get; set; }
 }
 

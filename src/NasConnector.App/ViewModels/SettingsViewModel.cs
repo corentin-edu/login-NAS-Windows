@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 using NasConnector.App;
@@ -22,6 +23,7 @@ public class SettingsViewModel : ViewModelBase
     private bool _minimizeToTrayOnClose;
     private bool _showNotifications = true;
     private bool _showDriveCapacityInfo = true;
+    private bool _autoInstallUpdates;
     private int _networkTimeoutMs = 1500;
     private string _statusMessage = string.Empty;
     private string _updateStatus = "Aucune vérification n'a été lancée.";
@@ -88,6 +90,22 @@ public class SettingsViewModel : ViewModelBase
         set
         {
             if (SetProperty(ref _showDriveCapacityInfo, value) && !_isLoadingSettings)
+            {
+                _ = SaveQuietlyAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Si vrai, le .msi deja telecharge en arriere-plan s'installe tout seul, sans
+    /// confirmation, au prochain demarrage ou a la fermeture de l'application.
+    /// </summary>
+    public bool AutoInstallUpdates
+    {
+        get => _autoInstallUpdates;
+        set
+        {
+            if (SetProperty(ref _autoInstallUpdates, value) && !_isLoadingSettings)
             {
                 _ = SaveQuietlyAsync();
             }
@@ -161,6 +179,7 @@ public class SettingsViewModel : ViewModelBase
         MinimizeToTrayOnClose = _settings.MinimizeToTrayOnClose;
         ShowNotifications = _settings.ShowNotifications;
         ShowDriveCapacityInfo = _settings.ShowDriveCapacityInfo;
+        AutoInstallUpdates = _settings.AutoInstallUpdates;
         NetworkTimeoutMs = _settings.NetworkTimeoutMs;
         _isLoadingSettings = false;
         UpdateStatus = string.IsNullOrWhiteSpace(UpdateSource.Repository)
@@ -201,6 +220,7 @@ public class SettingsViewModel : ViewModelBase
         _settings.ShowNotifications = ShowNotifications;
         NetworkTimeoutMs = NetworkTimeoutPolicy.Clamp(NetworkTimeoutMs);
         _settings.ShowDriveCapacityInfo = ShowDriveCapacityInfo;
+        _settings.AutoInstallUpdates = AutoInstallUpdates;
         _settings.NetworkTimeoutMs = NetworkTimeoutMs;
         _settings.UpdateRepository = string.Empty;
 
@@ -295,8 +315,20 @@ public class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Verifie en arriere-plan, appelee au demarrage et a chaque fermeture de l'application
+    /// (reduction dans la zone de notification). Si une MAJ deja en cache est prete et que
+    /// l'installation automatique est autorisee, elle s'installe immediatement (l'appelant
+    /// est alors ferme puis relance via RestartForUpdateRequested). Sinon, une nouvelle MAJ
+    /// detectee est simplement telechargee et mise en cache pour la prochaine occasion.
+    /// </summary>
     public async Task CheckForUpdatesQuietlyAsync()
     {
+        if (await TryLaunchPendingUpdateAsync())
+        {
+            return;
+        }
+
         if (_updateInstaller.IsSupported)
         {
             var update = await _updateInstaller.CheckAsync();
@@ -313,10 +345,79 @@ public class SettingsViewModel : ViewModelBase
         // signaler qu'une mise a jour existe au lieu de ne jamais rien dire.
         UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
         _logger.Info($"MAJ silencieuse : textResult contacte={textResult.ContactedServer} disponible={textResult.UpdateAvailable} distante={textResult.RemoteVersion}");
-        if (textResult.UpdateAvailable && textResult.RemoteVersion != null)
+        if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
         {
-            UpdateStatus = $"Mise à jour {textResult.RemoteVersion} disponible — téléchargez-la depuis la page des releases GitHub.";
+            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl);
+            UpdateStatus = AutoInstallUpdates
+                ? $"Mise à jour {textResult.RemoteVersion} téléchargée — elle s'installera automatiquement à la fermeture ou au prochain démarrage."
+                : $"Mise à jour {textResult.RemoteVersion} téléchargée — ouvrez « À propos » pour l'installer, ou activez l'installation automatique dans Paramètres.";
         }
+    }
+
+    /// <summary>
+    /// Variante appelee juste avant une fermeture definitive de l'application (pas une simple
+    /// reduction dans la zone de notification) : si une MAJ est prete et autorisee, elle
+    /// s'installe silencieusement sans redemander la fermeture de la fenetre, puisque
+    /// l'appelant est deja en train de fermer.
+    /// </summary>
+    public async Task InstallPendingUpdateOnExitAsync()
+    {
+        if (AutoInstallUpdates &&
+            !string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) &&
+            File.Exists(_settings.PendingUpdateMsiPath))
+        {
+            _logger.Info($"MAJ : installation automatique de {_settings.PendingUpdateVersion} a la fermeture de l'application.");
+            await _updateCatalog.LaunchMsiInstallerAsync(_settings.PendingUpdateMsiPath);
+            return;
+        }
+
+        UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
+        if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
+        {
+            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl);
+        }
+    }
+
+    private async Task<bool> TryLaunchPendingUpdateAsync()
+    {
+        if (!AutoInstallUpdates ||
+            string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) ||
+            !File.Exists(_settings.PendingUpdateMsiPath))
+        {
+            return false;
+        }
+
+        _logger.Info($"MAJ : installation automatique de {_settings.PendingUpdateVersion} en attente, au demarrage.");
+        UpdateStatus = $"Installation de la mise à jour {_settings.PendingUpdateVersion} en cours, l'application va se fermer...";
+        bool launched = await _updateCatalog.LaunchMsiInstallerAsync(_settings.PendingUpdateMsiPath);
+        if (!launched)
+        {
+            return false;
+        }
+
+        RestartForUpdateRequested?.Invoke();
+        return true;
+    }
+
+    private async Task StageUpdateIfNeededAsync(string remoteVersion, string msiDownloadUrl)
+    {
+        if (string.Equals(_settings.PendingUpdateVersion, remoteVersion, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) &&
+            File.Exists(_settings.PendingUpdateMsiPath))
+        {
+            return;
+        }
+
+        string? localPath = await _updateCatalog.DownloadMsiUpdateAsync(msiDownloadUrl);
+        if (localPath == null)
+        {
+            return;
+        }
+
+        _settings.PendingUpdateVersion = remoteVersion;
+        _settings.PendingUpdateMsiPath = localPath;
+        await _profileRepository.SaveSettingsAsync(_settings);
+        _logger.Info($"MAJ : .msi {remoteVersion} mis en cache localement, pret a etre installe.");
     }
 
     private async Task CheckForUpdatesAsync()
@@ -392,13 +493,33 @@ public class SettingsViewModel : ViewModelBase
             return;
         }
 
-        _logger.Info("MAJ : telechargement du .msi accepte par l'utilisateur, demarrage.");
+        _logger.Info("MAJ : telechargement (ou reutilisation du cache) du .msi accepte par l'utilisateur, demarrage.");
         UpdateStatus = "Téléchargement...";
-        bool ok = await _updateCatalog.DownloadAndLaunchMsiUpdateAsync(msiDownloadUrl);
+
+        // Reutilise le .msi deja mis en cache par la verification en arriere-plan s'il
+        // correspond a la meme version, pour eviter un second telechargement inutile.
+        string? msiPath = string.Equals(_settings.PendingUpdateVersion, remoteVersion, StringComparison.OrdinalIgnoreCase) &&
+                           !string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) &&
+                           File.Exists(_settings.PendingUpdateMsiPath)
+            ? _settings.PendingUpdateMsiPath
+            : await _updateCatalog.DownloadMsiUpdateAsync(msiDownloadUrl);
+
+        if (msiPath == null)
+        {
+            _logger.Error("MAJ : echec du telechargement du .msi.");
+            UpdateStatus = "Le telechargement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            return;
+        }
+
+        _settings.PendingUpdateVersion = remoteVersion;
+        _settings.PendingUpdateMsiPath = msiPath;
+        await _profileRepository.SaveSettingsAsync(_settings);
+
+        bool ok = await _updateCatalog.LaunchMsiInstallerAsync(msiPath);
         if (!ok)
         {
-            _logger.Error("MAJ : echec du telechargement ou du lancement du script d'auto-installation.");
-            UpdateStatus = "Le telechargement ou le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            _logger.Error("MAJ : echec du lancement du script d'auto-installation.");
+            UpdateStatus = "Le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
             return;
         }
 
