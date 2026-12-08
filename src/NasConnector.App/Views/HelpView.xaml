@@ -3,14 +3,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitle}" />
-        <Border Style="{StaticResource Card}"><TextBlock Text="{Binding Intro}" /></Border>
-        <TextBlock Text="Créer un profil" Style="{StaticResource SectionTitle}" />
-        <TextBlock Text="{Binding Profiles}" Style="{StaticResource Hint}" />
-        <TextBlock Text="Raccourcis" Style="{StaticResource SectionTitle}" />
-        <TextBlock Text="{Binding Shortcuts}" Style="{StaticResource Hint}" />
-        <TextBlock Text="Fermeture" Style="{StaticResource SectionTitle}" />
-        <TextBlock Text="{Binding Close}" Style="{StaticResource Hint}" />
-        <TextBlock Text="Mises à jour" Style="{StaticResource SectionTitle}" />
-        <TextBlock Text="{Binding Updates}" Style="{StaticResource Hint}" />
+        <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+            <TextBlock Text="{Binding Intro}" FontSize="14" TextWrapping="Wrap" />
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Créer un profil" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding Profiles}" Style="{StaticResource Hint}" Margin="0" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Raccourcis" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding Shortcuts}" Style="{StaticResource Hint}" Margin="0" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Fermeture" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding Close}" Style="{StaticResource Hint}" Margin="0" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Mises à jour" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="{Binding Updates}" Style="{StaticResource Hint}" Margin="0" />
+            </StackPanel>
+        </Border>
     </StackPanel>
 </UserControl>
