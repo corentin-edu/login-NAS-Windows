@@ -2,6 +2,7 @@
 using System.Text.Json;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
+using NasConnector.Core.Utilities;
 
 namespace NasConnector.Infrastructure.Storage;
 
@@ -171,9 +172,14 @@ public class JsonProfileRepository : IProfileRepository
         imported.Id = Guid.NewGuid();
         imported.IsDefault = false;
         imported.RememberedUsername = string.Empty;
+        // Meme nettoyage que la creation/modification manuelle (SaveProfileAsync) : un fichier
+        // importe ne doit pas echapper a la normalisation de l'adresse.
+        imported.ServerAddress = ServerAddressValidator.Normalize(imported.ServerAddress);
 
         return imported;
     }
+
+    private const int MaxBackupsKept = 20;
 
     public async Task<string> CreateBackupAsync()
     {
@@ -184,10 +190,23 @@ public class JsonProfileRepository : IProfileRepository
         {
             await Task.Run(() => File.Copy(_profilesPath, backupFile, overwrite: true));
             _logger.Info($"Sauvegarde créée : {backupFile}");
+            PruneOldBackups();
             return backupFile;
         }
 
         return string.Empty;
+    }
+
+    // Une sauvegarde par clic sur "Créer une sauvegarde" : sans purge, ce dossier grossit sans
+    // fin au fil des années. On garde les N plus récentes, le reste ne sert plus a rien.
+    private void PruneOldBackups()
+    {
+        var oldBackups = GetAvailableBackups().Skip(MaxBackupsKept);
+        foreach (string backup in oldBackups)
+        {
+            try { File.Delete(backup); }
+            catch (Exception ex) { _logger.Warning($"Impossible de supprimer l'ancienne sauvegarde {backup} : {ex.Message}"); }
+        }
     }
 
     public IReadOnlyList<string> GetAvailableBackups()

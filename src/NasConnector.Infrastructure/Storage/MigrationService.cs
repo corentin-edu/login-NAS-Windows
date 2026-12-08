@@ -114,13 +114,14 @@ public class MigrationService : IMigrationService
     {
         if (inspection.ConvertedProfiles.Count == 0) return false;
 
+        string? backup = null;
         try
         {
             if (createBackup && File.Exists(_legacyPath))
             {
                 string dir = Path.GetDirectoryName(_legacyPath)!;
                 string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string backup = Path.Combine(dir, $"config_legacy_backup_{timestamp}.json");
+                backup = Path.Combine(dir, $"config_legacy_backup_{timestamp}.json");
                 await Task.Run(() => File.Copy(_legacyPath, backup, overwrite: true));
                 _logger.Info($"Sauvegarde préalable créée pour l'ancienne configuration : {backup}");
             }
@@ -145,12 +146,35 @@ public class MigrationService : IMigrationService
 
             await _profileRepository.SaveProfilesAsync(merged);
             _logger.Info($"Migration réussie : {inspection.ConvertedProfiles.Count} profil(s) importé(s).");
+
+            // L'ancienne configuration (et sa sauvegarde) peuvent contenir un PIN avec un sel
+            // faible connu : une fois les profils repris avec succes, ils ne servent plus a
+            // rien et ne doivent pas trainer indefiniment sur le disque.
+            TryDeleteLegacyFile(_legacyPath);
+            TryDeleteLegacyFile(backup);
             return true;
         }
         catch (Exception ex)
         {
             _logger.Error("Échec lors de l'application de la migration.", ex);
             return false;
+        }
+    }
+
+    private void TryDeleteLegacyFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning($"Impossible de supprimer l'ancienne configuration {path} : {ex.Message}");
         }
     }
 

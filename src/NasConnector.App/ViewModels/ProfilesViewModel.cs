@@ -1,6 +1,8 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
+using NasConnector.App.Services;
 using NasConnector.App.Views;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -18,6 +20,7 @@ public class ProfilesViewModel : ViewModelBase
     private NasProfile? _selectedProfile;
     private NasProfile? _editingProfile;
     private bool _isEditing;
+    private string? _editingSnapshotJson;
 
     public ObservableCollection<NasProfile> Profiles { get; } = new();
 
@@ -145,6 +148,7 @@ public class ProfilesViewModel : ViewModelBase
     public RelayCommand CreateShortcutCommand { get; }
     public RelayCommand<NasProfile> DeleteProfileItemCommand { get; }
     public RelayCommand<NasProfile> SelectProfileCommand { get; }
+    public RelayCommand<NasProfile> TogglePinCommand { get; }
 
     public event Action<NasProfile>? ProfileSaved;
 
@@ -159,7 +163,13 @@ public class ProfilesViewModel : ViewModelBase
         _smbService = smbService;
         _logger = logger;
 
-        AddProfileCommand = new RelayCommand(AddNewProfile);
+        AddProfileCommand = new RelayCommand(() =>
+        {
+            if (ConfirmDiscardChangesIfNeeded())
+            {
+                AddNewProfile();
+            }
+        });
         DuplicateProfileCommand = new RelayCommand(DuplicateProfile, () => HasSelectedProfile);
         DeleteProfileCommand = new RelayCommand(DeleteProfile, () => HasSelectedProfile);
         SaveProfileCommand = new AsyncRelayCommand(SaveProfileAsync, () => HasSelectedProfile);
@@ -170,7 +180,15 @@ public class ProfilesViewModel : ViewModelBase
         ImportProfileCommand = new AsyncRelayCommand(ImportProfileAsync);
         OpenAccessHelpCommand = new RelayCommand(OpenAccessHelp, () => EditingProfile != null);
         CreateShortcutCommand = new RelayCommand(CreateShortcut, () => HasSelectedProfile);
-        SelectProfileCommand = new RelayCommand<NasProfile>(profile => SelectedProfile = profile);
+        SelectProfileCommand = new RelayCommand<NasProfile>(profile =>
+        {
+            if (profile == null || profile == SelectedProfile || !ConfirmDiscardChangesIfNeeded())
+            {
+                return;
+            }
+
+            SelectedProfile = profile;
+        });
         DeleteProfileItemCommand = new RelayCommand<NasProfile>(profile =>
         {
             if (profile == null)
@@ -181,6 +199,41 @@ public class ProfilesViewModel : ViewModelBase
             SelectedProfile = profile;
             DeleteProfile();
         });
+        TogglePinCommand = new RelayCommand<NasProfile>(TogglePin);
+    }
+
+    /// <summary>
+    /// Epingle ou desepingle un profil pour un acces rapide : les profils epingles
+    /// remontent en haut de la liste "Mes NAS", comme un favori.
+    /// </summary>
+    private async void TogglePin(NasProfile? profile)
+    {
+        if (profile == null) return;
+
+        profile.IsPinned = !profile.IsPinned;
+        SortProfiles();
+
+        try
+        {
+            await _profileRepository.SaveProfilesAsync(Profiles);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SortProfiles()
+    {
+        var sorted = Profiles.OrderByDescending(p => p.IsPinned).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            int current = Profiles.IndexOf(sorted[i]);
+            if (current != i)
+            {
+                Profiles.Move(current, i);
+            }
+        }
     }
 
     public async Task LoadProfilesAsync()
@@ -192,6 +245,7 @@ public class ProfilesViewModel : ViewModelBase
             Profiles.Add(p);
         }
 
+        SortProfiles();
         SelectedProfile = Profiles.FirstOrDefault(p => p.IsDefault) ?? Profiles.FirstOrDefault();
         OnPropertyChanged(nameof(HasProfiles));
 
@@ -223,7 +277,39 @@ public class ProfilesViewModel : ViewModelBase
             IsEditing = false;
         }
 
+        _editingSnapshotJson = EditingProfile == null ? null : JsonSerializer.Serialize(EditingProfile);
         RefreshGuide();
+    }
+
+    /// <summary>
+    /// Vrai si la fiche en cours d'edition differe de ce qui a ete charge/enregistre en
+    /// dernier : sans ce controle, changer de NAS selectionne, ajouter un NAS ou quitter la
+    /// page perdait silencieusement toute modification non enregistree.
+    /// </summary>
+    private bool HasUnsavedEdits()
+    {
+        if (EditingProfile == null || _editingSnapshotJson == null)
+        {
+            return false;
+        }
+
+        return JsonSerializer.Serialize(EditingProfile) != _editingSnapshotJson;
+    }
+
+    public bool ConfirmDiscardChangesIfNeeded()
+    {
+        if (!HasUnsavedEdits())
+        {
+            return true;
+        }
+
+        var result = AppDialog.Show(
+            "Ce NAS a des modifications non enregistrées. Elles seront perdues si vous continuez.\n\nContinuer sans enregistrer ?",
+            "Modifications non enregistrées",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        return result == MessageBoxResult.Yes;
     }
 
     private void AddNewProfile()
@@ -360,7 +446,7 @@ public class ProfilesViewModel : ViewModelBase
 
         _logger.Info($"Profil '{SelectedProfile.Name}' enregistre (serveur={SelectedProfile.ServerAddress}, partages={SelectedProfile.Shares.Count}).");
         ProfileSaved?.Invoke(SelectedProfile);
-        AppDialog.Show("Profil enregistré avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        ToastService.Instance.Show("Profil enregistré avec succès.");
     }
 
     private async void SetSelectedAsDefault()
@@ -438,7 +524,7 @@ public class ProfilesViewModel : ViewModelBase
             Filter = "Profils NAS (*.nasprofile;*.json)|*.nasprofile;*.json|Tous les fichiers (*.*)|*.*"
         };
 
-        if (ofd.ShowDialog() == true)
+        if (ofd.ShowDialog() == true && ConfirmDiscardChangesIfNeeded())
         {
             try
             {

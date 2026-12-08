@@ -1,8 +1,9 @@
 ﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
+      ProductCode="$(var.ProductCodeGuid)"
       Name="NAS Connector"
       Manufacturer="NAS Connector Project"
-      Version="0.5.5.0"
+      Version="0.5.6.0"
       UpgradeCode="E82F2493-2708-41E7-85FB-6E3E4B07B901"
       Scope="perUser"
       Compressed="yes"
@@ -93,7 +94,38 @@
         Execute="immediate"
         Impersonate="yes"
         Return="ignore" />
+    <Binary Id="CheckUpdatesExe" SourceFile="$(var.UpdateExe)" />
+    <CustomAction
+        Id="CheckForNewerVersion"
+        BinaryRef="CheckUpdatesExe"
+        ExeCommand="corentin-edu/login-NAS-Windows [ProductVersion]"
+        Execute="immediate"
+        Impersonate="yes"
+        Return="check" />
+    <!--
+      Case a cocher "Lancer NAS Connector" sur l'ecran final : le redemarrage automatique
+      promis apres une MAJ (fermer puis relancer l'app) dependait du gestionnaire de
+      redemarrage de Windows quand l'app tournait encore pendant l'install, peu fiable pour
+      cette app (il proposait de redemarrer tout Windows, inutile puisqu'il suffit de relancer
+      l'app). Cette case, geree nativement par l'ecran de fin, est fiable et integree au lieu
+      d'une fenetre separee.
+    -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Lancer NAS Connector" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#NASConnectorExe]" />
+    <CustomAction Id="LaunchApplication" BinaryRef="Wix4UtilCA_X64" DllEntry="WixShellExec" Impersonate="yes" />
     <UIRef Id="NasConnectorUi" />
+
+    <!--
+      Avant tout affichage de l'assistant (Before=AppSearch, la toute premiere action de la
+      sequence UI) : verifie si une version plus recente est deja publiee sur GitHub. Si
+      l'utilisateur accepte, CheckUpdates.exe lance un script detache qui installera la
+      version plus recente puis ouvrira l'application, et renvoie 1602 (ERROR_INSTALL_USEREXIT)
+      pour annuler proprement cette installation-ci : rien n'a encore ete copie a ce stade.
+    -->
+    <InstallUISequence>
+      <Custom Action="CheckForNewerVersion" Before="AppSearch" Condition="UILevel&gt;2 AND NOT REMOVE" />
+    </InstallUISequence>
 
     <InstallExecuteSequence>
       <Custom Action="AskDeleteProfiles" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel&gt;2" />

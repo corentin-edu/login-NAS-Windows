@@ -34,9 +34,17 @@ public sealed class VelopackUpdateInstaller : IUpdateInstaller
                 _pending.TargetFullRelease.Version.ToString(),
                 _mgr.CurrentVersion?.ToString() ?? "?");
         }
+        catch (Exception ex) when (ex.Message.Contains("not installed", StringComparison.OrdinalIgnoreCase))
+        {
+            // Cas normal et permanent pour une installation via le .msi (pas Velopack/Squirrel) :
+            // ne pas journaliser en [ERROR] avec pile d'appels a chaque verification, ca noie le
+            // journal d'un message qui ne signale aucun probleme reel.
+            _logger?.Info("MAJ Velopack : non applicable (installation .msi, pas geree par Velopack).");
+            return null;
+        }
         catch (Exception ex)
         {
-            _logger?.Error("MAJ Velopack : echec de la verification (probablement une installation MSI, non geree par Velopack)", ex);
+            _logger?.Error("MAJ Velopack : echec inattendu de la verification", ex);
             return null;
         }
     }

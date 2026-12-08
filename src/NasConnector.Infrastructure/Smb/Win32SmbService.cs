@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
 using NasConnector.Core.Models;
@@ -187,12 +188,24 @@ public class Win32SmbService : ISmbService
 
                     string remoteUnc = ShareConnectionGuard.BuildUncPath(srv, share);
 
-                    // Vérifier si déjà prêt
+                    // Deja pret (meme lettre, meme chemin) : on evite seulement de re-demander
+                    // Windows si le partage repond reellement. Sans ce controle, une lettre
+                    // restee mappee vers une session morte (NAS redemarre, deconnexion sale)
+                    // etait consideree "prete" sans jamais verifier le mot de passe tape.
                     string? currentRemote = GetRemotePathForDrive(driveLetter);
-                    if (string.Equals(currentRemote, remoteUnc, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(currentRemote, remoteUnc, StringComparison.OrdinalIgnoreCase) &&
+                        Directory.Exists(remoteUnc))
                     {
                         result.ConnectedDrives[share.ShareName] = driveLetter;
                         continue;
+                    }
+
+                    if (currentRemote != null)
+                    {
+                        // Mappage existant mais mort : on le libere avant de reconnecter pour de
+                        // vrai, sinon WNetAddConnection2W echoue avec ERROR_ALREADY_ASSIGNED (85)
+                        // sans jamais verifier les identifiants.
+                        MprNative.WNetCancelConnection2W(driveLetter, 0, fForce: true);
                     }
 
                     var nr = new MprNative.NETRESOURCE

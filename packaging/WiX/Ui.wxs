@@ -30,7 +30,12 @@
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Title" Type="Text" X="15" Y="6" Width="240" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Vérification" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="Windows, architecture et fichier inclus" />
-        <Control Id="Body" Type="Text" X="25" Y="55" Width="320" Height="160" NoPrefix="yes" Text="Windows 10 version 19041, ou Windows 11, en 64 bits (x64), est requis. Une autre architecture sera refusée.&#13;&#10;&#13;&#10;Le fichier inclus est NASConnector.exe. Le runtime .NET est déjà dedans : rien n'est téléchargé à part.&#13;&#10;&#13;&#10;L'installation se fait dans votre profil utilisateur, sans droit administrateur. Si une version precedente installee pour tous les utilisateurs est detectee, la mise a jour reste pour tous les utilisateurs et Windows demandera une autorisation administrateur, comme pour toute modification d'un programme partage.&#13;&#10;&#13;&#10;Aucun profil, serveur ou réglage n'est copié. L'écran de confirmation indique l'espace disque nécessaire." />
+        <!-- WIX_UPGRADE_DETECTED est pose automatiquement par MajorUpgrade des qu'une version
+             precedente est trouvee : sans ce bandeau, l'assistant ne distinguait jamais une
+             installation neuve d'une mise a jour, meme quand une version plus ancienne existait. -->
+        <Control Id="UpgradeNotice" Type="Text" X="25" Y="55" Width="320" Height="24" NoPrefix="yes" ShowCondition="WIX_UPGRADE_DETECTED" HideCondition="NOT WIX_UPGRADE_DETECTED" Text="{\WixUI_Font_Title}Mise à jour détectée : la version déjà installée sera remplacée." />
+        <Control Id="Body" Type="Text" X="25" Y="82" Width="320" Height="133" NoPrefix="yes" ShowCondition="WIX_UPGRADE_DETECTED" HideCondition="NOT WIX_UPGRADE_DETECTED" Text="Windows 10 version 19041, ou Windows 11, en 64 bits (x64), est requis. Une autre architecture sera refusée.&#13;&#10;&#13;&#10;Le fichier inclus est NASConnector.exe. Le runtime .NET est déjà dedans : rien n'est téléchargé à part.&#13;&#10;&#13;&#10;L'installation se fait dans votre profil utilisateur, sans droit administrateur. Si une version precedente installee pour tous les utilisateurs est detectee, la mise a jour reste pour tous les utilisateurs et Windows demandera une autorisation administrateur, comme pour toute modification d'un programme partage.&#13;&#10;&#13;&#10;Aucun profil, serveur ou réglage n'est copié. L'écran de confirmation indique l'espace disque nécessaire." />
+        <Control Id="BodyNoNotice" Type="Text" X="25" Y="55" Width="320" Height="160" NoPrefix="yes" ShowCondition="NOT WIX_UPGRADE_DETECTED" HideCondition="WIX_UPGRADE_DETECTED" Text="Windows 10 version 19041, ou Windows 11, en 64 bits (x64), est requis. Une autre architecture sera refusée.&#13;&#10;&#13;&#10;Le fichier inclus est NASConnector.exe. Le runtime .NET est déjà dedans : rien n'est téléchargé à part.&#13;&#10;&#13;&#10;L'installation se fait dans votre profil utilisateur, sans droit administrateur. Si une version precedente installee pour tous les utilisateurs est detectee, la mise a jour reste pour tous les utilisateurs et Windows demandera une autorisation administrateur, comme pour toute modification d'un programme partage.&#13;&#10;&#13;&#10;Aucun profil, serveur ou réglage n'est copié. L'écran de confirmation indique l'espace disque nécessaire." />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
@@ -53,6 +58,7 @@
         </Control>
       </Dialog>
 
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
       <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
 
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ChecksDlg" Condition="NOT Installed" />

@@ -24,6 +24,7 @@ public class AboutViewModel : ViewModelBase
     public string Copyright => "© 2026 — NAS Connector Project. Tous droits réservés.";
     public string Description => "Application de bureau Windows pour la gestion et le montage sécurisé de lecteurs réseau NAS SMB/CIFS.";
     public string AcademicNotice => "Projet réalisé pour un besoin pédagogique, par un étudiant.";
+    public string DevelopmentNotice => "Développé avec l'aide d'une intelligence artificielle (Claude Code), à partir d'un prototype initial en script PowerShell (.ps1), repris et structuré pour devenir une véritable application Windows (WPF / .NET).";
 
     public RelayCommand OpenLogFileCommand { get; }
     public RelayCommand CopySystemInfoCommand { get; }

@@ -20,16 +20,22 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border Width="42" Height="42" CornerRadius="10" Background="{DynamicResource NavSelectedBrush}" Margin="0,0,12,0" VerticalAlignment="Top">
-                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <StackPanel HorizontalAlignment="Center" Margin="0,18,0,18">
+                <Border Width="76" Height="76" CornerRadius="38" HorizontalAlignment="Center" Margin="0,0,0,14">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#E8F3FC" Offset="0" />
+                            <GradientStop Color="#CFE7FB" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="Aucun NAS pour l'instant. Ajoutez-en un avec le bouton en haut : le serveur, le partage, puis la lettre du lecteur." />
-            </Grid>
+                <TextBlock Text="Aucun NAS pour l'instant" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                <TextBlock TextWrapping="Wrap" TextAlignment="Center" MaxWidth="340" HorizontalAlignment="Center"
+                           Text="Ajoutez votre premier NAS : le serveur, le partage, puis la lettre du lecteur." Style="{StaticResource Hint}" />
+                <Button Content="Ajouter mon premier NAS" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                        Command="{Binding AddProfileCommand}" />
+            </StackPanel>
         </Border>
 
         <ItemsControl ItemsSource="{Binding Profiles}">
@@ -41,6 +47,24 @@
                                 <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Padding="8,6" Margin="0,0,8,0" ToolTip="Épingler/désépingler ce NAS"
+                                        Command="{Binding DataContext.TogglePinCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="&#xE734;" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                        <Setter Property="Text" Value="&#xE735;" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Button>
                                 <Button Content="Modifier" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
                                         Command="{Binding DataContext.SelectProfileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}" />
@@ -55,18 +79,32 @@
                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding ServerAddress, TargetNullValue='Adresse non indiquée'}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
                                 <TextBlock Text="{Binding PrimaryLocation}" Style="{StaticResource Hint}" Margin="0" />
-                                <TextBlock Text="NAS par défaut" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                    <TextBlock Text="⭐ Épinglé" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="NAS par défaut" Foreground="{DynamicResource AccentBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
                             </StackPanel>
                         </DockPanel>
                     </Border>

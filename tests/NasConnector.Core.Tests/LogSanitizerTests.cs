@@ -18,6 +18,16 @@ public class LogSanitizerTests
     }
 
     [TestMethod]
+    public void Sanitize_ShouldMaskFrenchSpacedPasswordPhrase()
+    {
+        string raw = "Mot de passe : MonSuperMotDePasse123!";
+        string sanitized = LogSanitizer.Sanitize(raw);
+
+        Assert.IsFalse(sanitized.Contains("MonSuperMotDePasse123!"));
+        Assert.IsTrue(sanitized.Contains("[MASQUÉ]"));
+    }
+
+    [TestMethod]
     public void Sanitize_ShouldMaskCmdKeyDeleteTargets()
     {
         string raw = "Exécution de cmdkey /delete:192.168.0.247 pour purge";

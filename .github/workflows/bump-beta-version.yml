@@ -70,7 +70,4 @@ jobs:
             --notes "Build automatique a chaque merge sur main."
           gh release upload "$TAG" \
             packaging/msi/fr-FR/NASConnector-Setup.msi \
-            packaging/NASConnector-Installer-journal.cmd \
-            packaging/NASConnector-Diagnostic-Desinstallation.bat \
-            packaging/NASConnector-Diagnostic-Desinstallation.ps1 \
             --repo "${{ github.repository }}"

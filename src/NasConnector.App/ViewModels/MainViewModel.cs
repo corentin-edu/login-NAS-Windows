@@ -118,7 +118,16 @@ public class MainViewModel : ViewModelBase
         HelpVM = new HelpViewModel();
         AboutVM = new AboutViewModel(logger);
 
-        NavigateCommand = new RelayCommand<NavigationSection>(sec => CurrentSection = sec);
+        NavigateCommand = new RelayCommand<NavigationSection>(sec =>
+        {
+            if (CurrentSection == NavigationSection.Profiles && sec != NavigationSection.Profiles
+                && !ProfilesVM.ConfirmDiscardChangesIfNeeded())
+            {
+                return;
+            }
+
+            CurrentSection = sec;
+        });
         RequestConnectCommand = new RelayCommand(OpenConnectDialog, () => DashboardVM.HasProfile && !DashboardVM.IsConnected);
         RequestDisconnectCommand = new AsyncRelayCommand(ExecuteDisconnectAsync, () => DashboardVM.IsConnected);
         OpenFoldersCommand = new RelayCommand(OpenMountedFolders, () => DashboardVM.IsConnected);
@@ -152,6 +161,9 @@ public class MainViewModel : ViewModelBase
             TrayMenuUpdateRequested?.Invoke();
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         };
+        DashboardVM.ServerOnlineStateChanged += (profileName, online) => _ = NotifyAsync(
+            $"NAS {profileName}",
+            online ? "est en ligne !" : "n'est plus en ligne.");
         ProfilesVM.ProfileSaved += profile =>
         {
             OnProfileSaved(profile);
@@ -257,25 +269,15 @@ public class MainViewModel : ViewModelBase
 
     public void OpenMountedFolders()
     {
-        var mounted = DashboardVM.DriveCards
-            .Where(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter))
-            .ToList();
-        if (mounted.Count == 0)
+        bool anyMounted = DashboardVM.DriveCards.Any(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
+        if (!anyMounted)
         {
             return;
         }
 
-        foreach (DriveCardViewModel card in mounted)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", card.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-            }
-        }
+        // "Ce PC" (tous les lecteurs reseau et locaux), pas un lecteur precis : on ne sait pas
+        // lequel l'utilisateur veut voir, et ouvrir un lecteur au hasard etait la source du bug.
+        OpenThisPc();
     }
 
     public void OpenActiveLocation()
@@ -287,23 +289,27 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        DriveCardViewModel? mounted = DashboardVM.DriveCards.FirstOrDefault(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
-        if (mounted != null)
+        bool anyMounted = DashboardVM.DriveCards.Any(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
+        if (anyMounted)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", mounted.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-            }
-
+            OpenThisPc();
             return;
         }
 
         _openExplorerAfterConnect = false;
         OpenConnectDialog();
+    }
+
+    public void OpenThisPc()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", "shell:MyComputerFolder") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
+        }
     }
 
     public void OpenConnectDialog()
@@ -348,6 +354,55 @@ public class MainViewModel : ViewModelBase
         };
 
         ShowConnectDialogRequested?.Invoke(dialogVm);
+    }
+
+    /// <summary>
+    /// Tente une reconnexion silencieuse au profil actif apres un reveil du PC (veille ou
+    /// hibernation) : le partage reseau se demonte souvent pendant la veille. N'affiche jamais
+    /// le dialogue de connexion et ne fait rien si aucun identifiant n'a ete sauvegarde, ou si
+    /// la connexion est deja active.
+    /// </summary>
+    public async Task ReconnectAfterWakeAsync()
+    {
+        if (DashboardVM.ActiveProfile == null || DashboardVM.IsConnected)
+        {
+            return;
+        }
+
+        var dialogVm = new ConnectDialogViewModel(
+            DashboardVM.ActiveProfile,
+            _smbService,
+            _credentialVault,
+            _profileRepository,
+            _logger);
+
+        if (!dialogVm.HasSavedCredentials)
+        {
+            return;
+        }
+
+        bool success = false;
+        dialogVm.RequestClose += (ok) => success = ok;
+
+        _logger.Info("Reveil du PC detecte : tentative de reconnexion automatique au profil actif.");
+        await dialogVm.TryAutoConnectAsync();
+
+        if (success && DashboardVM.ActiveProfile != null)
+        {
+            _sessionState.ProfileId = DashboardVM.ActiveProfile.Id;
+            _sessionState.ProfileName = DashboardVM.ActiveProfile.Name;
+            _sessionState.ConnectedServer = DashboardVM.ActiveProfile.ServerAddress;
+            _sessionState.AuthenticatedUsername = dialogVm.Username;
+            _sessionState.ConnectedAt = DateTime.Now;
+            _sessionState.EffectiveDriveLetters.Clear();
+            foreach (var pair in dialogVm.ConnectedDrives)
+            {
+                _sessionState.EffectiveDriveLetters[pair.Key] = pair.Value;
+            }
+
+            _logger.Info("Reconnexion automatique apres reveil reussie.");
+            await FinishSuccessfulConnectionAsync();
+        }
     }
 
     public async Task ExecuteDisconnectAsync()
@@ -402,18 +457,7 @@ public class MainViewModel : ViewModelBase
         if (_openExplorerAfterConnect)
         {
             _openExplorerAfterConnect = false;
-            string? letter = _sessionState.EffectiveDriveLetters.Values.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(letter))
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-                }
-            }
+            OpenThisPc();
         }
         await NotifyAsync("NAS Connector", "Connexion terminée. Les lecteurs du profil sont disponibles.");
     }
@@ -434,33 +478,13 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        foreach (var share in profile.Shares.Where(share => share.OpenInExplorerOnConnect))
+        bool anyFlagged = profile.Shares.Where(share => share.OpenInExplorerOnConnect)
+            .Any(share => _sessionState.EffectiveDriveLetters.TryGetValue(share.ShareName, out var letter)
+                && NasConnector.Core.Utilities.DriveLetterHelper.IsValidDriveLetter(letter));
+        if (anyFlagged)
         {
-            if (!_sessionState.EffectiveDriveLetters.TryGetValue(share.ShareName, out var letter))
-            {
-                continue;
-            }
-
-            if (!NasConnector.Core.Utilities.DriveLetterHelper.IsValidDriveLetter(letter))
-            {
-                continue;
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur pour {letter} : {ex.Message}");
-            }
+            OpenThisPc();
         }
-    }
-
-    private static string DriveRoot(string letter)
-    {
-        string normalized = NasConnector.Core.Utilities.DriveLetterHelper.NormalizeDriveLetter(letter);
-        return normalized.TrimEnd('\\') + @"\";
     }
 
     private async Task NotifyAsync(string title, string message)

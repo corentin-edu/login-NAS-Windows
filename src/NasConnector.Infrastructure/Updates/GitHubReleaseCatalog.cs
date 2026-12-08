@@ -1,9 +1,11 @@
 ﻿using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 using NasConnector.Core.Services;
 using NasConnector.Core.Utilities;
+using NasConnector.Infrastructure.Win32;
 
 namespace NasConnector.Infrastructure.Updates;
 
@@ -50,7 +52,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             string body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode || !TryReadTag(body, out string tag))
             {
-                _logger?.Warning($"MAJ : reponse GitHub invalide, code {(int)response.StatusCode}");
+                _logger?.Warning($"MAJ : reponse du service de mise a jour invalide, code {(int)response.StatusCode}");
                 return new UpdateCheckResult
                 {
                     ContactedServer = true,
@@ -70,6 +72,8 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
 
             bool newer = remote.CompareTo(local) > 0;
             string? msiUrl = TryReadAssetUrl(body, "NASConnector-Setup.msi", out string foundUrl) ? foundUrl : null;
+            string? sha256 = TryReadAssetDigest(body, "NASConnector-Setup.msi", out string foundDigest) ? foundDigest : null;
+            string? notes = TryReadReleaseNotes(body, out string foundNotes) ? foundNotes : null;
             _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
@@ -77,6 +81,8 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
                 MsiDownloadUrl = newer ? msiUrl : null,
+                ReleaseNotes = newer ? notes : null,
+                MsiSha256 = newer ? sha256 : null,
                 Message = newer
                     ? "Une nouvelle version est disponible."
                     : "Aucune nouvelle mise à jour disponible."
@@ -84,7 +90,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or SocketException)
         {
-            _logger?.Error("MAJ : echec reseau lors de la verification GitHub", ex);
+            _logger?.Error("MAJ : echec reseau lors de la verification de mise a jour", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
@@ -93,7 +99,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
         catch (Exception ex)
         {
-            _logger?.Error("MAJ : echec inattendu lors de la verification GitHub", ex);
+            _logger?.Error("MAJ : echec inattendu lors de la verification de mise a jour", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
@@ -102,18 +108,126 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
     }
 
-    public async Task<bool> DownloadAndLaunchMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    private static string UpdateCacheDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NASConnector", "updates");
+
+    public async Task<string?> DownloadMsiUpdateAsync(string downloadUrl, IProgress<int>? progress = null, string? expectedSha256 = null, CancellationToken cancellationToken = default)
     {
         try
         {
-            string tempPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.msi");
-            using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
+            Directory.CreateDirectory(UpdateCacheDirectory);
+            // Chemin stable (pas de Guid) : reutilisable entre deux demarrages de l'app pour
+            // eviter de retelecharger le meme .msi deja en cache.
+            string path = Path.Combine(UpdateCacheDirectory, "NASConnector-Update.msi");
+            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
+            using HttpResponseMessage response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+
+            long? totalBytes = response.Content.Headers.ContentLength;
+            await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using FileStream file = File.Create(path);
+
+            // Copie manuelle par tranches (au lieu de CopyToAsync) pour pouvoir calculer et
+            // rapporter un pourcentage d'avancement : l'utilisateur voyait juste "Téléchargement"
+            // sans savoir si ça avançait ou si ça avait trouvé quelque chose.
+            var buffer = new byte[81920];
+            long readTotal = 0;
+            int lastReportedPercent = -1;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
-                using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
-                response.EnsureSuccessStatusCode();
-                await using FileStream file = File.Create(tempPath);
-                await response.Content.CopyToAsync(file, cancellationToken);
+                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                readTotal += read;
+                if (totalBytes is > 0)
+                {
+                    int percent = (int)(readTotal * 100 / totalBytes.Value);
+                    if (percent != lastReportedPercent)
+                    {
+                        lastReportedPercent = percent;
+                        progress?.Report(percent);
+                    }
+                }
+            }
+
+            await file.DisposeAsync();
+            if (totalBytes is > 0 && readTotal != totalBytes.Value)
+            {
+                // Connexion coupee en cours de route (reseau domestique instable) : le fichier
+                // est incomplet, l'installer echouerait silencieusement dessus plus tard. On le
+                // supprime et on signale un echec tout de suite, au lieu de le mettre en cache.
+                _logger?.Error($"MAJ : telechargement incomplet ({readTotal}/{totalBytes} octets), .msi supprime.");
+                File.Delete(path);
+                return null;
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            {
+                using SHA256 sha256 = SHA256.Create();
+                await using FileStream verifyStream = File.OpenRead(path);
+                byte[] hash = await sha256.ComputeHashAsync(verifyStream, cancellationToken);
+                string actual = Convert.ToHexString(hash);
+                if (!string.Equals(actual, expectedSha256.Replace("-", string.Empty), StringComparison.OrdinalIgnoreCase))
+                {
+                    // Fichier different de celui publie par GitHub (telechargement altere, ou
+                    // source compromise) : on ne l'installe surtout pas.
+                    _logger?.Error("MAJ : empreinte SHA-256 du .msi telecharge invalide, fichier supprime.");
+                    File.Delete(path);
+                    return null;
+                }
+
+                _logger?.Info("MAJ : empreinte SHA-256 du .msi verifiee avec succes.");
+            }
+
+            // Verification Authenticode en complement du SHA-256 : un .msi non signe est accepte
+            // (limitation connue, le projet n'est pas encore signe par un editeur reconnu), mais une
+            // signature invalide ou alteree bloque toujours l'installation.
+            AuthenticodeStatus signature = WinTrustNative.Verify(path);
+            if (signature == AuthenticodeStatus.Invalid)
+            {
+                _logger?.Error("MAJ : signature Authenticode du .msi invalide ou alteree, fichier supprime.");
+                File.Delete(path);
+                return null;
+            }
+
+            _logger?.Info($"MAJ : .msi telecharge et mis en cache vers {path}.");
+            return path;
+        }
+        catch (Exception ex)
+        {
+            _logger?.Error("MAJ : echec du telechargement du .msi", ex);
+            return null;
+        }
+    }
+
+    public static bool TryReadReleaseNotes(string json, out string notes)
+    {
+        notes = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("body", out JsonElement value))
+            {
+                return false;
+            }
+
+            notes = (value.GetString() ?? string.Empty).Trim();
+            return notes.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> LaunchMsiInstallerAsync(string msiPath, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (!File.Exists(msiPath))
+            {
+                _logger?.Error($"MAJ : le .msi en cache {msiPath} est introuvable, installation annulee.");
+                return false;
             }
 
             string? exePath = Environment.ProcessPath;
@@ -130,8 +244,12 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             // une fois que nous aurons quitte.
             string logPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.log");
             string scriptPath = Path.Combine(Path.GetTempPath(), $"NASConnector-Update-{Guid.NewGuid():N}.ps1");
+            // Capture le code de sortie de msiexec (-PassThru) : une installation silencieuse qui
+            // echoue (ex: .msi verrouille par un antivirus) passait avant inaperçue, l'utilisateur
+            // se retrouvait juste avec l'ancienne version relancee sans explication.
             string script =
-                "Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(tempPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait" + Environment.NewLine +
+                "$p = Start-Process msiexec.exe -ArgumentList '/i','" + EscapeSingleQuoted(msiPath) + "','/qn','/L*V','" + EscapeSingleQuoted(logPath) + "' -Wait -PassThru" + Environment.NewLine +
+                "if ($p.ExitCode -ne 0) { Set-Content -Path '" + EscapeSingleQuoted(UpdateFailureFlagPath) + "' -Value $p.ExitCode }" + Environment.NewLine +
                 "Start-Process '" + EscapeSingleQuoted(exePath) + "'";
             await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
 
@@ -142,18 +260,62 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
-            _logger?.Info($"MAJ : .msi telecharge vers {tempPath}, lancement du script d'installation + redemarrage.");
+            _logger?.Info($"MAJ : lancement du script d'installation depuis {msiPath} + redemarrage.");
             Process.Start(startInfo);
             return true;
         }
         catch (Exception ex)
         {
-            _logger?.Error("MAJ : echec du telechargement ou du lancement de la mise a jour", ex);
+            _logger?.Error("MAJ : echec du lancement de l'installation du .msi", ex);
             return false;
         }
     }
 
+    /// <summary>Chemin fixe (pas de Guid) : SettingsViewModel doit pouvoir le retrouver au demarrage suivant.</summary>
+    private static string UpdateFailureFlagPath => Path.Combine(Path.GetTempPath(), "NASConnector-Update-failed.flag");
+
     private static string EscapeSingleQuoted(string value) => value.Replace("'", "''");
+
+    /// <summary>
+    /// Empreinte SHA-256 publiee par GitHub pour un asset (champ "digest", format "sha256:xxxx"),
+    /// disponible nativement sans aucune action de build supplementaire.
+    /// </summary>
+    public static bool TryReadAssetDigest(string json, string assetName, out string digest)
+    {
+        digest = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+            {
+                return false;
+            }
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                if (asset.TryGetProperty("name", out JsonElement nameEl) &&
+                    string.Equals(nameEl.GetString(), assetName, StringComparison.OrdinalIgnoreCase) &&
+                    asset.TryGetProperty("digest", out JsonElement digestEl))
+                {
+                    string? value = digestEl.GetString();
+                    const string prefix = "sha256:";
+                    if (string.IsNullOrWhiteSpace(value) || !value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+
+                    digest = value[prefix.Length..];
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public static bool TrySplitRepository(string? repository, out string owner, out string repo)
     {

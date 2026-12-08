@@ -30,11 +30,7 @@ Aucun script PowerShell, aucune ligne de commande.
 3. L'application s'installe dans votre profil (aucun droit admin requis), sauf si une ancienne version pour tous les utilisateurs est detectee auquel cas la mise a jour reste a ce niveau
 4. Elle apparaît dans le menu Démarrer sous **NAS Gestionnaire**
 
-> **Un souci pendant l'installation ?** Téléchargez aussi [NASConnector-Installer-journal.cmd](https://github.com/corentin-edu/login-NAS-Windows/releases/latest/download/NASConnector-Installer-journal.cmd), placez-le dans le même dossier que le .msi, puis double-cliquez-le (pas le .msi directement) : il débloque le fichier téléchargé, installe en générant un journal détaillé et l'ouvre automatiquement en cas d'échec.
->
-> **L'installation semble bloquée longtemps ?** Vérifiez qu'une fenêtre n'attend pas derrière les autres (l'invite d'autorisation administrateur de Windows peut s'ouvrir hors du premier plan). Si vous installez le .msi directement sans le lanceur, faites d'abord clic droit sur le fichier → Propriétés → cochez « Débloquer » en bas → OK : un fichier téléchargé non débloqué peut déclencher une vérification de réputation Windows très lente selon l'antivirus et le réseau.
->
-> **Une ancienne version bloque la mise à jour ?** Téléchargez le [.bat](https://github.com/corentin-edu/login-NAS-Windows/releases/latest/download/NASConnector-Diagnostic-Desinstallation.bat) et le [.ps1](https://github.com/corentin-edu/login-NAS-Windows/releases/latest/download/NASConnector-Diagnostic-Desinstallation.ps1) (dans le même dossier), puis double-cliquez le .bat : il ferme l'application si elle tourne, recherche toutes les installations existantes, les désinstalle, vérifie qu'il ne reste rien et écrit un rapport complet (NASConnector_Diagnostic_*.txt dans vos fichiers temporaires) qui s'ouvre automatiquement — à envoyer en cas de problème persistant.
+> **L'installation semble bloquée longtemps ?** Vérifiez qu'une fenêtre n'attend pas derrière les autres (l'invite d'autorisation administrateur de Windows peut s'ouvrir hors du premier plan). Si l'installation reste bloquée, faites d'abord clic droit sur le .msi → Propriétés → cochez « Débloquer » en bas → OK : un fichier téléchargé non débloqué peut déclencher une vérification de réputation Windows très lente selon l'antivirus et le réseau.
 
 ---
 
@@ -103,4 +99,4 @@ docs/
 
 ## 📄 Licence
 
-Projet académique BTS SIO — usage éducatif.
+Projet réalisé dans un but pédagogique, par un étudiant en informatique.

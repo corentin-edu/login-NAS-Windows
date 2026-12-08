@@ -98,8 +98,14 @@ public class DashboardViewModel : ViewModelBase
     private int _networkTimeoutMs = NetworkTimeoutPolicy.DefaultMs;
     private int _driveRefreshGeneration;
     private ActiveSessionState? _session;
+    // Etat connu de la derniere verification, pour ne notifier que lors d'un VRAI changement
+    // (pas au tout premier controle, ou l'etat precedent est inconnu). Null = inconnu.
+    private bool? _lastKnownServerOnline;
 
     public ObservableCollection<DriveCardViewModel> DriveCards { get; } = new();
+
+    /// <summary>Notification Windows a afficher quand le NAS passe en ligne/hors ligne (nom du profil, en ligne).</summary>
+    public event Action<string, bool>? ServerOnlineStateChanged;
 
     public NasProfile? ActiveProfile
     {
@@ -108,6 +114,8 @@ public class DashboardViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeProfile, value))
             {
+                // Ne pas comparer avec l'etat d'un autre NAS en changeant de profil actif.
+                _lastKnownServerOnline = null;
                 NotifyPresentation();
                 _ = RefreshServerStatusAsync();
             }
@@ -118,18 +126,31 @@ public class DashboardViewModel : ViewModelBase
     public string ActiveProfileName => ActiveProfile?.Name ?? "Aucun NAS";
     public string ActiveServerAddress => string.IsNullOrWhiteSpace(ActiveProfile?.ServerAddress) ? "Aucune adresse" : ActiveProfile!.ServerAddress;
     public string ActiveLocation => ActiveProfile?.PrimaryLocation ?? "Partage non indiqué";
-    public string StatusHeadline => IsConnected ? "NAS connecté" : HasProfile ? "NAS non connecté" : "Aucun NAS";
-    public string StatusDetail => IsConnected
-        ? "Le dossier est prêt."
+    // Trois etats : connecte / disponible-pret (pas encore connecte mais le NAS repond au ping
+    // SMB) / non connecte (ni monte, ni joignable). IsServerOnline vient du ping de fond
+    // (RefreshServerStatusAsync), pas seulement de la presence d'une lettre de lecteur.
+    public string StatusHeadline => IsConnected
+        ? (IsServerOnline ? "NAS connecté" : "NAS déconnecté (réseau perdu)")
         : HasProfile
-            ? "Appuyez sur Connecter."
+            ? (IsServerOnline ? "NAS disponible, prêt à être connecté" : "NAS non connecté")
+            : "Aucun NAS";
+    public string StatusDetail => IsConnected
+        ? (IsServerOnline ? "Le dossier est prêt." : "Le NAS ne répond plus. Déconnectez pour éviter les blocages.")
+        : HasProfile
+            ? (IsServerOnline ? "Le NAS répond, appuyez sur Connecter." : "Appuyez sur Connecter.")
             : "Ajoutez l'adresse et le partage.";
     public string QuickSectionHint => HasProfile
         ? "Votre NAS"
         : "Il n'y a pas encore de NAS.";
-    public string QuickAction => IsConnected ? "Ouvrir" : HasProfile ? "Connecter" : "Configurer";
+    public string QuickAction => IsConnected
+        ? (IsServerOnline ? "Ouvrir" : "Déconnecter")
+        : HasProfile ? "Connecter" : "Configurer";
     public string OpenFoldersLabel => DriveCards.Count(card => card.IsMounted) > 1 ? "Ouvrir les dossiers" : "Ouvrir le dossier";
-    public string StateLabel => IsConnected ? "Connecté" : HasProfile ? "Non connecté" : "Non configuré";
+    public string StateLabel => IsConnected
+        ? (IsServerOnline ? "Connecté" : "Déconnecté (réseau perdu)")
+        : HasProfile
+            ? (IsServerOnline ? "Disponible" : "Non connecté")
+            : "Non configuré";
     public bool ShowConnectedFor => IsConnected && _session?.ConnectedAt != null;
     public string ConnectedForText
     {
@@ -147,6 +168,35 @@ public class DashboardViewModel : ViewModelBase
     public string MeasuredCapacity => DriveCards.FirstOrDefault(card => card.IsMounted && card.ShowCapacity && card.CapacityInfo.IsAvailable)?.CapacityInfo.SummaryText ?? string.Empty;
     public bool HasMeasuredCapacity => MeasuredCapacity.Length > 0;
 
+    public string LastConnectedText
+    {
+        get
+        {
+            DateTime? last = ActiveProfile?.LastConnectedAt;
+            if (last == null)
+            {
+                return "Jamais connecté.";
+            }
+
+            TimeSpan elapsed = DateTime.UtcNow - last.Value;
+            if (elapsed < TimeSpan.FromMinutes(1))
+            {
+                return "Dernière connexion à l'instant.";
+            }
+            if (elapsed < TimeSpan.FromHours(1))
+            {
+                return $"Dernière connexion il y a {(int)elapsed.TotalMinutes} min.";
+            }
+            if (elapsed < TimeSpan.FromDays(1))
+            {
+                return $"Dernière connexion il y a {(int)elapsed.TotalHours} h.";
+            }
+
+            return $"Dernière connexion le {last.Value.ToLocalTime():dd/MM/yyyy à HH:mm}.";
+        }
+    }
+    public bool HasLastConnected => ActiveProfile?.LastConnectedAt != null;
+
     public bool IsConnected
     {
         get => _isConnected;
@@ -162,7 +212,13 @@ public class DashboardViewModel : ViewModelBase
     public bool IsServerOnline
     {
         get => _isServerOnline;
-        set => SetProperty(ref _isServerOnline, value);
+        set
+        {
+            if (SetProperty(ref _isServerOnline, value))
+            {
+                NotifyPresentation();
+            }
+        }
     }
 
     public string StatusMessage
@@ -194,10 +250,13 @@ public class DashboardViewModel : ViewModelBase
         OnPropertyChanged(nameof(QuickAction));
         OnPropertyChanged(nameof(OpenFoldersLabel));
         OnPropertyChanged(nameof(StateLabel));
+        OnPropertyChanged(nameof(IsServerOnline));
         OnPropertyChanged(nameof(ShowConnectedFor));
         OnPropertyChanged(nameof(ConnectedForText));
         OnPropertyChanged(nameof(MeasuredCapacity));
         OnPropertyChanged(nameof(HasMeasuredCapacity));
+        OnPropertyChanged(nameof(LastConnectedText));
+        OnPropertyChanged(nameof(HasLastConnected));
     }
 
     public void BindSession(ActiveSessionState session)
@@ -218,7 +277,7 @@ public class DashboardViewModel : ViewModelBase
         _diagnosticService = diagnosticService;
         _ = logger;
 
-        RefreshStatusCommand = new AsyncRelayCommand(RefreshServerStatusAsync);
+        RefreshStatusCommand = new AsyncRelayCommand(() => RefreshServerStatusAsync());
         OpenThisPcCommand = new RelayCommand(() =>
         {
             try { Process.Start("explorer.exe", "shell:MyComputerFolder"); } catch { }
@@ -243,33 +302,70 @@ public class DashboardViewModel : ViewModelBase
         }
     }
 
-    public async Task RefreshServerStatusAsync()
+    /// <summary>
+    /// <paramref name="silent"/> : pour le ping de fond periodique (pas d'indicateur "occupe"
+    /// visible, le message de statut n'est pas ecrase par ce qui n'est qu'une verification
+    /// d'arriere-plan et non une action demandee par l'utilisateur).
+    /// </summary>
+    public async Task RefreshServerStatusAsync(bool silent = false)
     {
         if (ActiveProfile == null || string.IsNullOrWhiteSpace(ActiveProfile.ServerAddress))
         {
             IsServerOnline = false;
-            StatusMessage = ActiveProfile == null
-                ? "Aucun profil NAS actif sélectionné."
-                : "Indiquez l'adresse du serveur dans le profil avant de tester la connexion.";
+            if (!silent)
+            {
+                StatusMessage = ActiveProfile == null
+                    ? "Aucun profil NAS actif sélectionné."
+                    : "Indiquez l'adresse du serveur dans le profil avant de tester la connexion.";
+            }
+
             await UpdateDriveCardsAsync();
             return;
         }
 
         await LoadDisplaySettingsAsync();
 
-        IsBusy = true;
+        if (!silent)
+        {
+            IsBusy = true;
+        }
+
+        var profile = ActiveProfile;
+
         try
         {
-            IsServerOnline = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
-            StatusMessage = IsServerOnline 
-                ? $"Serveur {ActiveProfile.ServerAddress} joignable (SMB 445 actif)." 
-                : $"Serveur {ActiveProfile.ServerAddress} injoignable sur le port SMB 445.";
+            bool online = await _diagnosticService.TestSmbPortAsync(profile.ServerAddress, _networkTimeoutMs);
+
+            // Le profil actif peut avoir change pendant ce await (le test peut prendre jusqu'a
+            // _networkTimeoutMs, et le minuteur de fond tourne en continu) : revalider avant
+            // toute lecture/notification pour ne pas attribuer ce resultat au nouveau profil.
+            if (!ReferenceEquals(profile, ActiveProfile))
+            {
+                return;
+            }
+
+            IsServerOnline = online;
+            if (_lastKnownServerOnline.HasValue && _lastKnownServerOnline.Value != online)
+            {
+                ServerOnlineStateChanged?.Invoke(profile.Name, online);
+            }
+            _lastKnownServerOnline = online;
+
+            if (!silent)
+            {
+                StatusMessage = IsServerOnline
+                    ? $"Serveur {profile.ServerAddress} joignable (SMB 445 actif)."
+                    : $"Serveur {profile.ServerAddress} injoignable sur le port SMB 445.";
+            }
 
             await UpdateDriveCardsAsync();
         }
         finally
         {
-            IsBusy = false;
+            if (!silent)
+            {
+                IsBusy = false;
+            }
         }
     }
 
@@ -313,6 +409,14 @@ public class DashboardViewModel : ViewModelBase
 
         var mounted = probed.Where(item => item.IsMounted).ToList();
         IsConnected = mounted.Count > 0;
+        if (IsConnected)
+        {
+            // Lecteur(s) monte(s) avec succes : preuve directe que le NAS repond, pas besoin
+            // d'attendre le prochain ping de fond pour l'afficher (evite un "NAS deconnecte"
+            // transitoire juste apres une connexion reussie).
+            IsServerOnline = true;
+        }
+
         SyncSession(profile, mounted);
         NotifyPresentation();
         DriveStateChanged?.Invoke();

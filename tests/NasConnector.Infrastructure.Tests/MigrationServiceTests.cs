@@ -74,7 +74,7 @@ public class MigrationServiceTests
     }
 
     [TestMethod]
-    public async Task ApplyMigration_ShouldCreateBackupAndImportProfiles()
+    public async Task ApplyMigration_ShouldImportProfilesAndRemoveLegacyFiles()
     {
         string legacyJson = @"{
   ""SchemaVersion"": 1,
@@ -98,9 +98,12 @@ public class MigrationServiceTests
         bool applied = await service.ApplyMigrationAsync(inspection, createBackup: true);
         Assert.IsTrue(applied);
 
-        // Vérifier qu'une sauvegarde .bak a été créée
+        // L'ancienne configuration (et sa sauvegarde transitoire) peuvent contenir un PIN avec
+        // un sel faible connu : une fois les profils repris avec succès, elles ne doivent plus
+        // trainer sur le disque.
+        Assert.IsFalse(File.Exists(_fakeLegacyConfigPath), "L'ancienne configuration doit être supprimée après une migration réussie.");
         var backups = Directory.GetFiles(_tempDirectory, "config_legacy_backup_*.json");
-        Assert.IsTrue(backups.Length > 0, "Une sauvegarde d'archive de l'ancienne configuration doit être générée.");
+        Assert.AreEqual(0, backups.Length, "La sauvegarde transitoire de l'ancienne configuration ne doit pas persister.");
 
         // Vérifier que le profil est bien présent dans le nouveau repository
         var loaded = await _profileRepo.LoadProfilesAsync();

@@ -7,7 +7,7 @@ using NasConnector.Infrastructure.Win32;
 
 namespace NasConnector.App.ViewModels;
 
-public class ConnectDialogViewModel : ViewModelBase
+public class ConnectDialogViewModel : ViewModelBase, IDisposable
 {
     private readonly ISmbService _smbService;
     private readonly ICredentialVault _credentialVault;
@@ -113,15 +113,28 @@ public class ConnectDialogViewModel : ViewModelBase
 
         ConnectCommand = new AsyncRelayCommand(ExecuteConnectAsync, () => CanInteract);
         CloseSelectedConnectionCommand = new AsyncRelayCommand(CloseSelectedConnectionAsync, () => CanInteract);
-        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false));
+        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false), () => CanInteract);
 
         InitializeCredentials();
     }
 
     public void SetPassword(SecureString pass)
     {
+        if (ReferenceEquals(pass, _securePassword))
+        {
+            return;
+        }
+
+        _securePassword.Dispose();
         _securePassword = pass;
     }
+
+    /// <summary>
+    /// Vrai si un mot de passe a ete retrouve dans le Gestionnaire d'identifiants Windows a
+    /// la construction : une reconnexion automatique (ex: apres reveil du PC) ne peut etre
+    /// tentee sans demander l'utilisateur que dans ce cas.
+    /// </summary>
+    public bool HasSavedCredentials { get; private set; }
 
     private void InitializeCredentials()
     {
@@ -136,11 +149,24 @@ public class ConnectDialogViewModel : ViewModelBase
             }
             if (savedPass != null)
             {
-                _securePassword = savedPass;
+                SetPassword(savedPass);
                 RememberPassword = true;
+                HasSavedCredentials = true;
             }
         }
     }
+
+    public void Dispose()
+    {
+        _securePassword.Dispose();
+    }
+
+    /// <summary>
+    /// Tente une reconnexion silencieuse avec les identifiants deja retrouves dans le
+    /// Gestionnaire d'identifiants Windows, sans jamais afficher le dialogue. Ne fait rien si
+    /// aucun mot de passe sauvegarde n'a ete trouve : impossible de deviner le mot de passe.
+    /// </summary>
+    public Task TryAutoConnectAsync() => HasSavedCredentials ? ExecuteConnectAsync() : Task.CompletedTask;
 
     private async Task ExecuteConnectAsync()
     {

@@ -8,7 +8,7 @@ namespace NasConnector.Core.Utilities;
 public static class LogSanitizer
 {
     private static readonly Regex SensitivePatterns = new(
-        @"(?i)(password|motdepasse|pass|pwd|secret|token|credential)\s*[:=]\s*[^\s,;]+",
+        @"(?i)(password|mot\s*de\s*passe|motdepasse|pass|pwd|secret|token|credential)\s*[:=]\s*[^\s,;]+",
         RegexOptions.Compiled);
 
     private static readonly Regex DeleteTargets = new(

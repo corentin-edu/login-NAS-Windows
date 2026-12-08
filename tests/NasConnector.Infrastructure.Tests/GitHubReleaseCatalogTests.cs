@@ -63,4 +63,22 @@ public class GitHubReleaseCatalogTests
 
         Assert.IsFalse(found);
     }
+
+    [TestMethod]
+    public void ReleaseNotes_AreReadFromBody()
+    {
+        string json = "{\"body\":\"- Nouvelle fonctionnalite X\\n- Correction du bug Y\"}";
+
+        bool found = GitHubReleaseCatalog.TryReadReleaseNotes(json, out string notes);
+
+        Assert.IsTrue(found);
+        Assert.AreEqual("- Nouvelle fonctionnalite X\n- Correction du bug Y", notes);
+    }
+
+    [TestMethod]
+    public void ReleaseNotes_NotFoundWhenBodyIsEmptyOrMissing()
+    {
+        Assert.IsFalse(GitHubReleaseCatalog.TryReadReleaseNotes("{\"body\":\"   \"}", out _));
+        Assert.IsFalse(GitHubReleaseCatalog.TryReadReleaseNotes("{}", out _));
+    }
 }

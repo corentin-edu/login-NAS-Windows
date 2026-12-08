@@ -19,6 +19,18 @@ public partial class ConnectDialog : Window
             Close();
         };
 
+        // Bloque Annuler/X/Alt+F4 pendant IsBusy : fermer la fenetre disposerait le
+        // SecureString pendant qu'ExecuteConnectAsync() l'utilise encore.
+        Closing += (s, e) =>
+        {
+            if (_viewModel.IsBusy)
+            {
+                e.Cancel = true;
+            }
+        };
+
+        Closed += (s, e) => _viewModel.Dispose();
+
         Loaded += (s, e) =>
         {
             if (string.IsNullOrWhiteSpace(TxtUsername.Text))
