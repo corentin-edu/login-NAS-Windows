@@ -27,6 +27,8 @@ public static class AppChangelog
                 "Historique des mises à jour affiché directement dans l'app (cette liste), au lieu des notes brutes de GitHub.",
                 "Notifications discrètes (toast) à la place des popups bloquantes pour les enregistrements réussis.",
                 "Correctifs de fiabilité : connexion multi-utilisateurs sur un même PC, détection de mot de passe incorrect, statut de connexion au NAS.",
+                "Ouverture des partages réseau toujours via « Ce PC », y compris depuis le menu de la zone de notification.",
+                "Épingler/désépingler un NAS dans « Mes NAS » se voit maintenant immédiatement, sans quitter la page.",
             ]
         }
     ];
