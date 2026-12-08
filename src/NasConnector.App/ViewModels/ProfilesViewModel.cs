@@ -145,6 +145,7 @@ public class ProfilesViewModel : ViewModelBase
     public RelayCommand CreateShortcutCommand { get; }
     public RelayCommand<NasProfile> DeleteProfileItemCommand { get; }
     public RelayCommand<NasProfile> SelectProfileCommand { get; }
+    public RelayCommand<NasProfile> TogglePinCommand { get; }
 
     public event Action<NasProfile>? ProfileSaved;
 
@@ -181,6 +182,41 @@ public class ProfilesViewModel : ViewModelBase
             SelectedProfile = profile;
             DeleteProfile();
         });
+        TogglePinCommand = new RelayCommand<NasProfile>(TogglePin);
+    }
+
+    /// <summary>
+    /// Epingle ou desepingle un profil pour un acces rapide : les profils epingles
+    /// remontent en haut de la liste "Mes NAS", comme un favori.
+    /// </summary>
+    private async void TogglePin(NasProfile? profile)
+    {
+        if (profile == null) return;
+
+        profile.IsPinned = !profile.IsPinned;
+        SortProfiles();
+
+        try
+        {
+            await _profileRepository.SaveProfilesAsync(Profiles);
+        }
+        catch (LocalStoreWriteBlockedException ex)
+        {
+            AppDialog.Show(ex.Message, "Enregistrement refusé", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SortProfiles()
+    {
+        var sorted = Profiles.OrderByDescending(p => p.IsPinned).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            int current = Profiles.IndexOf(sorted[i]);
+            if (current != i)
+            {
+                Profiles.Move(current, i);
+            }
+        }
     }
 
     public async Task LoadProfilesAsync()
@@ -192,6 +228,7 @@ public class ProfilesViewModel : ViewModelBase
             Profiles.Add(p);
         }
 
+        SortProfiles();
         SelectedProfile = Profiles.FirstOrDefault(p => p.IsDefault) ?? Profiles.FirstOrDefault();
         OnPropertyChanged(nameof(HasProfiles));
 

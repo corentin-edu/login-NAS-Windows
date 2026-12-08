@@ -147,6 +147,35 @@ public class DashboardViewModel : ViewModelBase
     public string MeasuredCapacity => DriveCards.FirstOrDefault(card => card.IsMounted && card.ShowCapacity && card.CapacityInfo.IsAvailable)?.CapacityInfo.SummaryText ?? string.Empty;
     public bool HasMeasuredCapacity => MeasuredCapacity.Length > 0;
 
+    public string LastConnectedText
+    {
+        get
+        {
+            DateTime? last = ActiveProfile?.LastConnectedAt;
+            if (last == null)
+            {
+                return "Jamais connecté.";
+            }
+
+            TimeSpan elapsed = DateTime.UtcNow - last.Value;
+            if (elapsed < TimeSpan.FromMinutes(1))
+            {
+                return "Dernière connexion à l'instant.";
+            }
+            if (elapsed < TimeSpan.FromHours(1))
+            {
+                return $"Dernière connexion il y a {(int)elapsed.TotalMinutes} min.";
+            }
+            if (elapsed < TimeSpan.FromDays(1))
+            {
+                return $"Dernière connexion il y a {(int)elapsed.TotalHours} h.";
+            }
+
+            return $"Dernière connexion le {last.Value.ToLocalTime():dd/MM/yyyy à HH:mm}.";
+        }
+    }
+    public bool HasLastConnected => ActiveProfile?.LastConnectedAt != null;
+
     public bool IsConnected
     {
         get => _isConnected;
@@ -198,6 +227,8 @@ public class DashboardViewModel : ViewModelBase
         OnPropertyChanged(nameof(ConnectedForText));
         OnPropertyChanged(nameof(MeasuredCapacity));
         OnPropertyChanged(nameof(HasMeasuredCapacity));
+        OnPropertyChanged(nameof(LastConnectedText));
+        OnPropertyChanged(nameof(HasLastConnected));
     }
 
     public void BindSession(ActiveSessionState session)

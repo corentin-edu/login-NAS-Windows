@@ -35,6 +35,11 @@ public class NasProfile
     public bool IsDefault { get; set; } = false;
 
     /// <summary>
+    /// Si vrai, ce profil est épinglé en haut de la liste "Mes NAS" pour un accès rapide.
+    /// </summary>
+    public bool IsPinned { get; set; } = false;
+
+    /// <summary>
     /// Liste personnalisée des partages associés à ce profil.
     /// </summary>
     public List<ShareMapping> Shares { get; set; } = new();
@@ -88,6 +93,7 @@ public class NasProfile
             RememberedUsername = this.RememberedUsername,
             RememberPassword = this.RememberPassword,
             IsDefault = this.IsDefault,
+            IsPinned = this.IsPinned,
             AutoFallbackLetter = this.AutoFallbackLetter,
             FallbackLetterCandidates = this.FallbackLetterCandidates,
             CreatedAt = this.CreatedAt,
