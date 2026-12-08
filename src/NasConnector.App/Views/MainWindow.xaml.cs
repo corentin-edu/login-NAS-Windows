@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -22,6 +23,12 @@ public partial class MainWindow : Window
     private bool _closeHandlingInProgress;
     private bool _isUpdateRestart;
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
+
+    // Statut NAS : ping SMB de fond toutes les 45s, accéléré à 5s pendant 30s après un
+    // changement réseau (Wi-Fi coupé/retrouvé) pour confirmer vite sans spammer en continu.
+    private static readonly TimeSpan NormalReachabilityInterval = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan FastReachabilityInterval = TimeSpan.FromSeconds(5);
+    private readonly DispatcherTimer _reachabilityTimer = new() { Interval = NormalReachabilityInterval };
 
     public MainWindow(MainViewModel viewModel, IProfileRepository profileRepository)
     {
@@ -82,6 +89,10 @@ public partial class MainWindow : Window
         // Le partage reseau se demonte souvent pendant la veille/hibernation : on retente une
         // connexion silencieuse (identifiants deja sauvegardes uniquement) au reveil du PC.
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
+
+        _reachabilityTimer.Tick += (_, _) => _ = _viewModel.DashboardVM.RefreshServerStatusAsync(silent: true);
+        _reachabilityTimer.Start();
+        NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         _viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.IsDarkMode))
@@ -166,6 +177,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            _reachabilityTimer.Interval = FastReachabilityInterval;
+            await _viewModel.DashboardVM.RefreshServerStatusAsync(silent: true);
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            _reachabilityTimer.Interval = NormalReachabilityInterval;
+        }));
+    }
+
     private void ShowToast(string message)
     {
         ToastText.Text = message;
@@ -220,6 +242,8 @@ public partial class MainWindow : Window
             // desabonnement, la fenetre (et la vue-modele qu'elle capture) ne serait jamais
             // liberee par le ramasse-miettes.
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
+            _reachabilityTimer.Stop();
             _trayManager.Dispose();
             base.OnClosing(e);
             return;
