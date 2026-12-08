@@ -3,7 +3,7 @@
       ProductCode="$(var.ProductCodeGuid)"
       Name="NAS Connector"
       Manufacturer="NAS Connector Project"
-      Version="0.5.6.2"
+      Version="0.5.6.3"
       UpgradeCode="E82F2493-2708-41E7-85FB-6E3E4B07B901"
       Scope="perUser"
       Compressed="yes"
@@ -102,6 +102,14 @@
         Execute="immediate"
         Impersonate="yes"
         Return="check" />
+    <Binary Id="LaunchAppExe" SourceFile="$(var.LaunchExe)" />
+    <CustomAction
+        Id="LaunchAppAfterInstall"
+        BinaryRef="LaunchAppExe"
+        ExeCommand=""
+        Execute="immediate"
+        Impersonate="yes"
+        Return="asyncNoWait" />
     <UIRef Id="NasConnectorUi" />
 
     <!--
@@ -117,6 +125,14 @@
 
     <InstallExecuteSequence>
       <Custom Action="AskDeleteProfiles" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel&gt;2" />
+      <!--
+        Avant, rien ne proposait d'ouvrir l'app a la fin d'une installation/mise a jour lancee
+        a la main (double-clic sur le .msi) : seul le redemarrage automatique de Windows
+        (gestionnaire de redemarrage, quand l'app tournait encore) etait cense le faire, et ne
+        le fait pas de façon fiable pour cette app. UILevel>2 exclut la mise a jour silencieuse
+        (/qn) lancee depuis l'app elle-meme, qui relance deja NASConnector.exe toute seule.
+      -->
+      <Custom Action="LaunchAppAfterInstall" After="InstallFinalize" Condition="NOT REMOVE AND UILevel&gt;2" />
     </InstallExecuteSequence>
   </Package>
 </Wix>
