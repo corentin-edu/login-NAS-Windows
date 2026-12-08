@@ -493,7 +493,7 @@ public class SettingsViewModel : ViewModelBase
         _logger.Info($"MAJ silencieuse : textResult contacte={textResult.ContactedServer} disponible={textResult.UpdateAvailable} distante={textResult.RemoteVersion}");
         if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
         {
-            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes);
+            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes, textResult.MsiSha256);
             UpdateStatus = AutoInstallUpdates
                 ? $"Mise à jour {textResult.RemoteVersion} téléchargée — elle s'installera automatiquement à la fermeture ou au prochain démarrage."
                 : $"Mise à jour {textResult.RemoteVersion} téléchargée — ouvrez « À propos » pour l'installer, ou activez l'installation automatique dans Paramètres.";
@@ -526,7 +526,7 @@ public class SettingsViewModel : ViewModelBase
         UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
         if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
         {
-            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes);
+            await StageUpdateIfNeededAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes, textResult.MsiSha256);
         }
     }
 
@@ -558,7 +558,7 @@ public class SettingsViewModel : ViewModelBase
         return true;
     }
 
-    private async Task StageUpdateIfNeededAsync(string remoteVersion, string msiDownloadUrl, string? releaseNotes = null)
+    private async Task StageUpdateIfNeededAsync(string remoteVersion, string msiDownloadUrl, string? releaseNotes = null, string? expectedSha256 = null)
     {
         if (string.Equals(_settings.PendingUpdateVersion, remoteVersion, StringComparison.OrdinalIgnoreCase) &&
             !string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) &&
@@ -567,7 +567,7 @@ public class SettingsViewModel : ViewModelBase
             return;
         }
 
-        string? localPath = await DownloadWithProgressAsync(msiDownloadUrl);
+        string? localPath = await DownloadWithProgressAsync(msiDownloadUrl, expectedSha256);
         if (localPath == null)
         {
             return;
@@ -585,7 +585,7 @@ public class SettingsViewModel : ViewModelBase
     /// UpdateStatus, pour que l'utilisateur voie un pourcentage au lieu d'un simple
     /// "Téléchargement" fige qui ne dit pas si ça avance.
     /// </summary>
-    private async Task<string?> DownloadWithProgressAsync(string msiDownloadUrl)
+    private async Task<string?> DownloadWithProgressAsync(string msiDownloadUrl, string? expectedSha256 = null)
     {
         IsDownloadingUpdate = true;
         DownloadProgressPercent = 0;
@@ -596,7 +596,7 @@ public class SettingsViewModel : ViewModelBase
                 DownloadProgressPercent = p;
                 UpdateStatus = $"Téléchargement de la mise à jour… {p}%";
             });
-            return await _updateCatalog.DownloadMsiUpdateAsync(msiDownloadUrl, progress);
+            return await _updateCatalog.DownloadMsiUpdateAsync(msiDownloadUrl, progress, expectedSha256);
         }
         finally
         {
@@ -627,7 +627,21 @@ public class SettingsViewModel : ViewModelBase
         if (!matchesCurrentVersion)
         {
             // La mise a jour n'a probablement pas pu s'installer (ex: .msi corrompu) : on ne
-            // ment pas a l'utilisateur en disant qu'elle a reussi.
+            // ment pas a l'utilisateur en disant qu'elle a reussi, et on le dit explicitement
+            // si le script d'installation a laisse un code d'erreur.
+            string flagPath = Path.Combine(Path.GetTempPath(), "NASConnector-Update-failed.flag");
+            if (File.Exists(flagPath))
+            {
+                string exitCode = (await File.ReadAllTextAsync(flagPath)).Trim();
+                File.Delete(flagPath);
+                _logger.Error($"MAJ : l'installation silencieuse de {appliedVersion} a echoue (code {exitCode}).");
+                AppDialog.Show(
+                    $"La mise à jour {appliedVersion} a échoué (code {exitCode}). Vous utilisez toujours la version actuelle ({CurrentVersion}). Réessayez plus tard, ou téléchargez-la depuis la page des téléchargements.",
+                    "Mise à jour échouée",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+
             return;
         }
 
@@ -683,7 +697,7 @@ public class SettingsViewModel : ViewModelBase
         {
             if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
             {
-                await OfferMsiSelfUpdateAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes);
+                await OfferMsiSelfUpdateAsync(textResult.RemoteVersion, textResult.MsiDownloadUrl, textResult.ReleaseNotes, textResult.MsiSha256);
                 return;
             }
 
@@ -712,7 +726,7 @@ public class SettingsViewModel : ViewModelBase
 
     public event Action? RestartForUpdateRequested;
 
-    private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl, string? releaseNotes = null)
+    private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl, string? releaseNotes = null, string? expectedSha256 = null)
     {
         _logger.Info($"MAJ : proposition d'auto-installation pour la version {remoteVersion}.");
         var confirm = AppDialog.Show(
@@ -736,7 +750,7 @@ public class SettingsViewModel : ViewModelBase
                            !string.IsNullOrWhiteSpace(_settings.PendingUpdateMsiPath) &&
                            File.Exists(_settings.PendingUpdateMsiPath)
             ? _settings.PendingUpdateMsiPath
-            : await DownloadWithProgressAsync(msiDownloadUrl);
+            : await DownloadWithProgressAsync(msiDownloadUrl, expectedSha256);
 
         if (msiPath == null)
         {

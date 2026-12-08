@@ -12,6 +12,9 @@ public sealed class UpdateCheckResult
 
     /// <summary>Notes de version (changelog) publiees avec la release, si trouvees.</summary>
     public string? ReleaseNotes { get; init; }
+
+    /// <summary>Empreinte SHA-256 du .msi publiee par GitHub (champ "digest" de l'asset), si trouvee.</summary>
+    public string? MsiSha256 { get; init; }
 }
 
 /// <summary>Une entree de l'historique des mises a jour (ecran "changelog").</summary>
@@ -35,7 +38,12 @@ public interface IUpdateCatalog
     /// l'autre) et renvoie son chemin local, ou null en cas d'echec. <paramref name="progress"/>
     /// recoit un pourcentage (0-100) a chaque tranche telechargee, si la taille totale est connue.
     /// </summary>
-    Task<string?> DownloadMsiUpdateAsync(string downloadUrl, IProgress<int>? progress = null, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// <paramref name="expectedSha256"/>, si fourni, est compare a l'empreinte SHA-256 reelle
+    /// du fichier telecharge : en cas de non-correspondance, le fichier est supprime et null
+    /// est renvoye (fichier altere en route, ou source compromise).
+    /// </summary>
+    Task<string?> DownloadMsiUpdateAsync(string downloadUrl, IProgress<int>? progress = null, string? expectedSha256 = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Lance une installation silencieuse (msiexec /qn) du .msi deja telecharge a ce chemin,
