@@ -156,6 +156,55 @@
                         <TextBlock Text="Télécharge les mises à jour en arrière-plan et les installe seule, à la fermeture ou au prochain démarrage de l'application." Style="{StaticResource Hint}" Margin="0" />
                     </StackPanel>
                 </DockPanel>
+                <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,12,0,8" />
+                <Button Command="{Binding DataContext.SettingsVM.ShowUpdateHistoryCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Content" Value="Voir l'historique des mises à jour" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SettingsVM.IsUpdateHistoryVisible, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Content" Value="Masquer l'historique des mises à jour" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <ItemsControl ItemsSource="{Binding DataContext.SettingsVM.UpdateHistory, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,8,0,0">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SettingsVM.IsUpdateHistoryVisible, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource InsetBackgroundBrush}" CornerRadius="8" Padding="12,10" Margin="0,0,0,6">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding PublishedAt, StringFormat='{}{0:dd/MM/yyyy}'}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" />
+                                        <TextBlock Text="{Binding Version}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Notes}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </Border>
         <WrapPanel>
