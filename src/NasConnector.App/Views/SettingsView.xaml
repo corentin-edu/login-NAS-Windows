@@ -43,6 +43,14 @@
                         <TextBlock Text="Un message près de l'horloge à chaque connexion et déconnexion." Style="{StaticResource Hint}" Margin="0" />
                     </StackPanel>
                 </DockPanel>
+                <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,4,0,8" />
+                <DockPanel>
+                    <CheckBox DockPanel.Dock="Right" IsChecked="{Binding AutoInstallUpdates}" VerticalAlignment="Center" Content="" />
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="Mise à jour automatique" FontWeight="SemiBold" />
+                        <TextBlock Text="Télécharge les mises à jour en arrière-plan et les installe seule, à la fermeture ou au prochain démarrage." Style="{StaticResource Hint}" Margin="0" />
+                    </StackPanel>
+                </DockPanel>
             </StackPanel>
         </Border>
 
