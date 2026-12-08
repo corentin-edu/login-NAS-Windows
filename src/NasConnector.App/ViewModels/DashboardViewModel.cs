@@ -248,7 +248,8 @@ public class DashboardViewModel : ViewModelBase
 
     private async Task CheckServerReachabilityQuietlyAsync()
     {
-        if (_isCheckingServerQuietly || IsBusy || IsConnected || ActiveProfile == null || string.IsNullOrWhiteSpace(ActiveProfile.ServerAddress))
+        var profile = ActiveProfile;
+        if (_isCheckingServerQuietly || IsBusy || IsConnected || profile == null || string.IsNullOrWhiteSpace(profile.ServerAddress))
         {
             return;
         }
@@ -256,7 +257,17 @@ public class DashboardViewModel : ViewModelBase
         _isCheckingServerQuietly = true;
         try
         {
-            bool online = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
+            bool online = await _diagnosticService.TestSmbPortAsync(profile.ServerAddress, _networkTimeoutMs);
+
+            // Le profil actif a pu changer pendant l'attente du test reseau (le timer tourne
+            // toutes les 15s, le test peut prendre jusqu'a _networkTimeoutMs) : le resultat
+            // obtenu concerne alors un autre NAS que celui affiche desormais, et ne doit ni
+            // etre affiche ni declencher de notification a son sujet.
+            if (!ReferenceEquals(ActiveProfile, profile))
+            {
+                return;
+            }
+
             IsServerOnline = online;
 
             // Ne prevenir que lors d'un vrai changement d'etat, jamais au tout premier
@@ -264,7 +275,7 @@ public class DashboardViewModel : ViewModelBase
             // ce qui a change par rapport a avant le demarrage de l'application.
             if (_lastKnownServerOnline.HasValue && _lastKnownServerOnline.Value != online)
             {
-                ServerOnlineStateChanged?.Invoke(ActiveProfile.Name, online);
+                ServerOnlineStateChanged?.Invoke(profile.Name, online);
             }
 
             _lastKnownServerOnline = online;
