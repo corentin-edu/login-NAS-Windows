@@ -77,6 +77,17 @@
 
         <Button Content="Enregistrer les paramètres" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}" Margin="0,0,0,16" />
 
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="Sauvegarde des paramètres" Style="{StaticResource SectionTitle}" />
+                <TextBlock Text="Transférez vos préférences (apparence, réseau, options) vers un fichier, ou restaurez-les depuis un fichier déjà exporté." Style="{StaticResource Hint}" />
+                <WrapPanel>
+                    <Button Content="Exporter les paramètres" Command="{Binding ExportSettingsCommand}" />
+                    <Button Content="Importer des paramètres" Command="{Binding ImportSettingsCommand}" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
         <TextBlock Text="Diagnostic réseau" Style="{StaticResource SectionTitle}" />
         <TextBlock Text="Vérifie si un serveur répond. Cela ne connecte pas le NAS." Style="{StaticResource Hint}" />
         <ContentControl Content="{Binding DataContext.DiagnosticsVM, RelativeSource={RelativeSource AncestorType=Window}}" />

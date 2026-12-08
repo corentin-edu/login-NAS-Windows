@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
 using NasConnector.App;
@@ -156,6 +157,8 @@ public class SettingsViewModel : ViewModelBase
     public AsyncRelayCommand<string> RestoreBackupCommand { get; }
     public AsyncRelayCommand CheckMigrationCommand { get; }
     public AsyncRelayCommand CheckForUpdatesCommand { get; }
+    public AsyncRelayCommand ExportSettingsCommand { get; }
+    public AsyncRelayCommand ImportSettingsCommand { get; }
 
     public event Action? RequestMigrationDialog;
     public event Action? SettingsSaved;
@@ -178,6 +181,99 @@ public class SettingsViewModel : ViewModelBase
         RestoreBackupCommand = new AsyncRelayCommand<string>(RestoreBackupAsync);
         CheckMigrationCommand = new AsyncRelayCommand(CheckMigrationAsync);
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync);
+        ExportSettingsCommand = new AsyncRelayCommand(ExportSettingsAsync);
+        ImportSettingsCommand = new AsyncRelayCommand(ImportSettingsAsync);
+    }
+
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new() { WriteIndented = true };
+
+    /// <summary>
+    /// Exporte les preferences (theme, reseau, options d'affichage...) dans un fichier JSON,
+    /// pour les transferer sur un autre PC. N'exporte jamais les chemins locaux lies a une
+    /// mise a jour en cache : ils n'ont aucun sens sur une autre machine.
+    /// </summary>
+    private async Task ExportSettingsAsync()
+    {
+        var sfd = new SaveFileDialog
+        {
+            Filter = "Paramètres NAS Connector (*.nasconnectorsettings)|*.nasconnectorsettings|Fichier JSON (*.json)|*.json",
+            FileName = "NASConnector-Parametres.nasconnectorsettings"
+        };
+
+        if (sfd.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var exported = new AppSettings
+            {
+                Theme = SelectedTheme,
+                StartWithWindows = StartWithWindows,
+                MinimizeToTrayOnClose = MinimizeToTrayOnClose,
+                ShowNotifications = ShowNotifications,
+                ShowDriveCapacityInfo = ShowDriveCapacityInfo,
+                AutoInstallUpdates = AutoInstallUpdates,
+                NetworkTimeoutMs = NetworkTimeoutMs
+            };
+
+            string json = JsonSerializer.Serialize(exported, SettingsJsonOptions);
+            await File.WriteAllTextAsync(sfd.FileName, json);
+            AppDialog.Show("Paramètres exportés avec succès.", "Export réussi", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            AppDialog.Show($"Erreur lors de l'export : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task ImportSettingsAsync()
+    {
+        var ofd = new OpenFileDialog
+        {
+            Filter = "Paramètres NAS Connector (*.nasconnectorsettings;*.json)|*.nasconnectorsettings;*.json|Tous les fichiers (*.*)|*.*"
+        };
+
+        if (ofd.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            string json = await File.ReadAllTextAsync(ofd.FileName);
+            var imported = JsonSerializer.Deserialize<AppSettings>(json, SettingsJsonOptions);
+            if (imported == null)
+            {
+                throw new InvalidDataException("Fichier de paramètres invalide.");
+            }
+
+            var confirm = AppDialog.Show(
+                "Remplacer vos paramètres actuels par ceux de ce fichier ?",
+                "Confirmer l'import",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            SelectedTheme = imported.Theme;
+            StartWithWindows = imported.StartWithWindows;
+            MinimizeToTrayOnClose = imported.MinimizeToTrayOnClose;
+            ShowNotifications = imported.ShowNotifications;
+            ShowDriveCapacityInfo = imported.ShowDriveCapacityInfo;
+            AutoInstallUpdates = imported.AutoInstallUpdates;
+            NetworkTimeoutMs = imported.NetworkTimeoutMs;
+            await PersistAsync(announce: false);
+
+            AppDialog.Show("Paramètres importés avec succès.", "Import réussi", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            AppDialog.Show($"Impossible d'importer les paramètres : {ex.Message}", "Erreur", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     public async Task InitializeAsync()
