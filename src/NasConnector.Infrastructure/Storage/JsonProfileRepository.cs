@@ -175,6 +175,8 @@ public class JsonProfileRepository : IProfileRepository
         return imported;
     }
 
+    private const int MaxBackupsKept = 20;
+
     public async Task<string> CreateBackupAsync()
     {
         string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -184,10 +186,23 @@ public class JsonProfileRepository : IProfileRepository
         {
             await Task.Run(() => File.Copy(_profilesPath, backupFile, overwrite: true));
             _logger.Info($"Sauvegarde créée : {backupFile}");
+            PruneOldBackups();
             return backupFile;
         }
 
         return string.Empty;
+    }
+
+    // Une sauvegarde par clic sur "Créer une sauvegarde" : sans purge, ce dossier grossit sans
+    // fin au fil des années. On garde les N plus récentes, le reste ne sert plus a rien.
+    private void PruneOldBackups()
+    {
+        var oldBackups = GetAvailableBackups().Skip(MaxBackupsKept);
+        foreach (string backup in oldBackups)
+        {
+            try { File.Delete(backup); }
+            catch (Exception ex) { _logger.Warning($"Impossible de supprimer l'ancienne sauvegarde {backup} : {ex.Message}"); }
+        }
     }
 
     public IReadOnlyList<string> GetAvailableBackups()
