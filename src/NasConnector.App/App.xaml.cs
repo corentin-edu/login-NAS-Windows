@@ -29,7 +29,12 @@ public partial class App : Application
 
     private Mutex? _singleInstanceMutex;
     private const string MutexName = "NASConnector_SingleInstance_Mutex";
-    private const string PipeName = "NASConnector_IPC_v1";
+
+    // Les pipes nommes vivent dans \Device\NamedPipe, un espace global non isole par session
+    // (contrairement aux Mutex, isoles automatiquement). Sans le suffixe de session, deux
+    // utilisateurs Windows differents lances en meme temps (changement rapide d'utilisateur,
+    // RDP) se disputeraient le meme pipe et l'un des deux resterait sans IPC fonctionnel.
+    private static readonly string PipeName = $"NASConnector_IPC_v1_s{System.Diagnostics.Process.GetCurrentProcess().SessionId}";
     private MainViewModel? _mainVm;
     private CancellationTokenSource? _ipcCts;
     private ILoggerService? _appLogger;
