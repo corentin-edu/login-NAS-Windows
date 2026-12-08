@@ -1,5 +1,6 @@
 ﻿<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
+      ProductCode="$(var.ProductCodeGuid)"
       Name="NAS Connector"
       Manufacturer="NAS Connector Project"
       Version="0.5.6.0"
@@ -93,7 +94,26 @@
         Execute="immediate"
         Impersonate="yes"
         Return="ignore" />
+    <Binary Id="CheckUpdatesExe" SourceFile="$(var.UpdateExe)" />
+    <CustomAction
+        Id="CheckForNewerVersion"
+        BinaryRef="CheckUpdatesExe"
+        ExeCommand="corentin-edu/login-NAS-Windows [ProductVersion]"
+        Execute="immediate"
+        Impersonate="yes"
+        Return="check" />
     <UIRef Id="NasConnectorUi" />
+
+    <!--
+      Avant tout affichage de l'assistant (Before=AppSearch, la toute premiere action de la
+      sequence UI) : verifie si une version plus recente est deja publiee sur GitHub. Si
+      l'utilisateur accepte, CheckUpdates.exe lance un script detache qui installera la
+      version plus recente puis ouvrira l'application, et renvoie 1602 (ERROR_INSTALL_USEREXIT)
+      pour annuler proprement cette installation-ci : rien n'a encore ete copie a ce stade.
+    -->
+    <InstallUISequence>
+      <Custom Action="CheckForNewerVersion" Before="AppSearch" Condition="UILevel&gt;2 AND NOT REMOVE" />
+    </InstallUISequence>
 
     <InstallExecuteSequence>
       <Custom Action="AskDeleteProfiles" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND UILevel&gt;2" />

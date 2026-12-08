@@ -20,6 +20,28 @@
           Outputs="$(MSBuildProjectDirectory)\build\AskDeleteProfiles.exe;$(MSBuildProjectDirectory)\build\CheckUpdates.exe">
     <MakeDir Directories="$(MSBuildProjectDirectory)\build" />
     <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /optimize+ /out:&quot;$(MSBuildProjectDirectory)\build\AskDeleteProfiles.exe&quot; /reference:System.dll /reference:System.Windows.Forms.dll &quot;$(MSBuildProjectDirectory)\AskDeleteProfiles.cs&quot;" />
-    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /optimize+ /out:&quot;$(MSBuildProjectDirectory)\build\CheckUpdates.exe&quot; /reference:System.dll /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll &quot;$(MSBuildProjectDirectory)\CheckUpdates.cs&quot;" />
+    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /target:winexe /optimize+ /out:&quot;$(MSBuildProjectDirectory)\build\CheckUpdates.exe&quot; /reference:System.dll /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll /reference:System.Management.dll &quot;$(MSBuildProjectDirectory)\CheckUpdates.cs&quot;" />
+  </Target>
+
+  <!--
+    ProductCode stable par version : sans ca, WiX v4+ genere un GUID aleatoire a CHAQUE build,
+    meme pour une version identique, donc le mode Reparation/Suppression ne se declenchait
+    plus apres un simple rebuild (seul le .msi exact deja compile le declenchait). Hash MD5
+    deterministe de la version : la meme version produit toujours le meme ProductCode, une
+    version differente en produit un autre (necessaire pour que MajorUpgrade fonctionne).
+  -->
+  <Target Name="ComputeProductCode" BeforeTargets="BeforeBuild">
+    <Exec Command="powershell -NoProfile -Command &quot;$v = (Select-String -Path '$(MSBuildProjectDirectory)\Package.wxs' -Pattern 'Version=\&quot;([\d.]+)\&quot;').Matches[0].Groups[1].Value; $h = [System.Security.Cryptography.MD5]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes('NASConnector-' + $v)); [guid]::new($h).ToString()&quot;" ConsoleToMSBuild="true" StandardOutputImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="ProductCodeGuid" />
+    </Exec>
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);ProductCodeGuid=$(ProductCodeGuid)</DefineConstants>
+    </PropertyGroup>
+  </Target>
+
+  <!-- Signature Authenticode auto-signee (pas de signtool/Windows SDK requis), auteur affiche
+       dans les proprietes du .msi. Voir Sign-Msi.ps1 pour les limites d'un certificat auto-signe. -->
+  <Target Name="SignMsi" AfterTargets="Build">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Sign-Msi.ps1&quot; -MsiPath &quot;$(TargetPath)&quot;" />
   </Target>
 </Project>
