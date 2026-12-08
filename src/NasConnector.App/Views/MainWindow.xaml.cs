@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private bool _isExplicitExit;
     private bool _closeHandlingInProgress;
     private bool _isUpdateRestart;
+    private bool _isSessionEnding;
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
 
     // Statut NAS : ping SMB de fond toutes les 45s, accéléré à 5s pendant 30s après un
@@ -221,14 +222,29 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
     }
 
+    /// <summary>
+    /// Fermeture demandee par Windows (gestionnaire de redemarrage pendant une installation/MAJ
+    /// en cours, arret de session) : doit etre immediate et inconditionnelle. Minimiser en tray
+    /// ou demander une confirmation laisserait le fichier .exe verrouille, forçant Windows a
+    /// exiger un redemarrage complet de la machine au lieu de simplement relancer l'app.
+    /// </summary>
+    public void CloseForSessionEnding()
+    {
+        _isExplicitExit = true;
+        _isSessionEnding = true;
+        Close();
+    }
+
     protected override async void OnClosing(CancelEventArgs e)
     {
         if (_isExplicitExit)
         {
             // Si cette fermeture definitive n'est pas elle-meme le redemarrage d'une mise a
-            // jour (sinon on reinstallerait deux fois), on verifie une derniere fois une MAJ
-            // prete, avant que les fichiers de l'application ne deviennent inaccessibles.
-            if (!_isUpdateRestart)
+            // jour, ni une fermeture imposee par Windows (sinon on reinstallerait deux fois, ou
+            // on retarderait une fermeture qui doit rester immediate), on verifie une derniere
+            // fois une MAJ prete, avant que les fichiers de l'application ne deviennent
+            // inaccessibles.
+            if (!_isUpdateRestart && !_isSessionEnding)
             {
                 await _viewModel.SettingsVM.InstallPendingUpdateOnExitAsync();
             }
