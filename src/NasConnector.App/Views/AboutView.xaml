@@ -116,6 +116,37 @@
                 <Button Content="Vérifier les mises à jour" Style="{StaticResource PrimaryButton}"
                         Command="{Binding DataContext.SettingsVM.CheckForUpdatesCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                 <TextBlock Text="{Binding DataContext.SettingsVM.UpdateStatus, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                <Border Margin="0,8,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.SettingsVM.IsDownloadingUpdate, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left" Text="⬇️" FontSize="20" Margin="0,0,8,0" VerticalAlignment="Center">
+                                <TextBlock.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever" AutoReverse="True">
+                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.35" To="1" Duration="0:0:0.7" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </TextBlock.Triggers>
+                            </TextBlock>
+                            <TextBlock Text="{Binding DataContext.SettingsVM.DownloadProgressPercent, RelativeSource={RelativeSource AncestorType=Window}, StringFormat='Téléchargement en cours… {0}%'}"
+                                       VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                        </DockPanel>
+                        <ProgressBar Height="8" Minimum="0" Maximum="100" Foreground="{DynamicResource AccentBrush}"
+                                     Value="{Binding DataContext.SettingsVM.DownloadProgressPercent, RelativeSource={RelativeSource AncestorType=Window}, Mode=OneWay}" />
+                    </StackPanel>
+                </Border>
                 <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,12,0,8" />
                 <DockPanel>
                     <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" Content=""

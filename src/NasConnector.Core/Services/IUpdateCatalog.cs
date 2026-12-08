@@ -9,6 +9,9 @@ public sealed class UpdateCheckResult
 
     /// <summary>Lien direct vers le NASConnector-Setup.msi de la derniere release, si trouve.</summary>
     public string? MsiDownloadUrl { get; init; }
+
+    /// <summary>Notes de version (changelog) publiees avec la release, si trouvees.</summary>
+    public string? ReleaseNotes { get; init; }
 }
 
 /// <summary>
@@ -21,9 +24,10 @@ public interface IUpdateCatalog
 
     /// <summary>
     /// Telecharge le .msi vers un emplacement de cache stable (reutilisable d'un demarrage a
-    /// l'autre) et renvoie son chemin local, ou null en cas d'echec.
+    /// l'autre) et renvoie son chemin local, ou null en cas d'echec. <paramref name="progress"/>
+    /// recoit un pourcentage (0-100) a chaque tranche telechargee, si la taille totale est connue.
     /// </summary>
-    Task<string?> DownloadMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default);
+    Task<string?> DownloadMsiUpdateAsync(string downloadUrl, IProgress<int>? progress = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Lance une installation silencieuse (msiexec /qn) du .msi deja telecharge a ce chemin,

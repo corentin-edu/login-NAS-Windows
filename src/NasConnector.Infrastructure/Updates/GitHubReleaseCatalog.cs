@@ -70,6 +70,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
 
             bool newer = remote.CompareTo(local) > 0;
             string? msiUrl = TryReadAssetUrl(body, "NASConnector-Setup.msi", out string foundUrl) ? foundUrl : null;
+            string? notes = TryReadReleaseNotes(body, out string foundNotes) ? foundNotes : null;
             _logger?.Info($"MAJ : version locale {local}, version distante {remote}, plus recente = {newer}");
             return new UpdateCheckResult
             {
@@ -77,6 +78,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 UpdateAvailable = newer,
                 RemoteVersion = remote.ToString(),
                 MsiDownloadUrl = newer ? msiUrl : null,
+                ReleaseNotes = newer ? notes : null,
                 Message = newer
                     ? "Une nouvelle version est disponible."
                     : "Aucune nouvelle mise à jour disponible."
@@ -105,7 +107,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
     private static string UpdateCacheDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NASConnector", "updates");
 
-    public async Task<string?> DownloadMsiUpdateAsync(string downloadUrl, CancellationToken cancellationToken = default)
+    public async Task<string?> DownloadMsiUpdateAsync(string downloadUrl, IProgress<int>? progress = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -115,10 +117,35 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             string path = Path.Combine(UpdateCacheDirectory, "NASConnector-Update.msi");
             using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
-            using HttpResponseMessage response = await client.GetAsync(downloadUrl, cancellationToken);
+            using HttpResponseMessage response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
+
+            long? totalBytes = response.Content.Headers.ContentLength;
+            await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken);
             await using FileStream file = File.Create(path);
-            await response.Content.CopyToAsync(file, cancellationToken);
+
+            // Copie manuelle par tranches (au lieu de CopyToAsync) pour pouvoir calculer et
+            // rapporter un pourcentage d'avancement : l'utilisateur voyait juste "Téléchargement"
+            // sans savoir si ça avançait ou si ça avait trouvé quelque chose.
+            var buffer = new byte[81920];
+            long readTotal = 0;
+            int lastReportedPercent = -1;
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                readTotal += read;
+                if (totalBytes is > 0)
+                {
+                    int percent = (int)(readTotal * 100 / totalBytes.Value);
+                    if (percent != lastReportedPercent)
+                    {
+                        lastReportedPercent = percent;
+                        progress?.Report(percent);
+                    }
+                }
+            }
+
             _logger?.Info($"MAJ : .msi telecharge et mis en cache vers {path}.");
             return path;
         }
@@ -126,6 +153,26 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         {
             _logger?.Error("MAJ : echec du telechargement du .msi", ex);
             return null;
+        }
+    }
+
+    public static bool TryReadReleaseNotes(string json, out string notes)
+    {
+        notes = string.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty("body", out JsonElement value))
+            {
+                return false;
+            }
+
+            notes = (value.GetString() ?? string.Empty).Trim();
+            return notes.Length > 0;
+        }
+        catch
+        {
+            return false;
         }
     }
 

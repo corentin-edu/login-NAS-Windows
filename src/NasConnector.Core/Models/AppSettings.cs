@@ -70,5 +70,23 @@ public class AppSettings
     /// Chemin local du .msi déjà téléchargé pour PendingUpdateVersion.
     /// </summary>
     public string? PendingUpdateMsiPath { get; set; }
+
+    /// <summary>
+    /// Notes de version (changelog) de la mise à jour actuellement en cache (PendingUpdateVersion).
+    /// </summary>
+    public string? PendingUpdateNotes { get; set; }
+
+    /// <summary>
+    /// Version dont l'installation vient d'être lancée juste avant un redémarrage de
+    /// l'application. Si elle correspond à la version actuellement lancée au prochain
+    /// démarrage, un message "mise à jour effectuée" s'affiche une seule fois.
+    /// </summary>
+    public string? AppliedUpdateVersion { get; set; }
+
+    /// <summary>
+    /// Notes de version affichées par ce message, copiées depuis PendingUpdateNotes au
+    /// moment de lancer l'installation.
+    /// </summary>
+    public string? AppliedUpdateNotes { get; set; }
 }
 
