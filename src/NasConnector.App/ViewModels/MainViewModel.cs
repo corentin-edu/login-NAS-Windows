@@ -257,24 +257,16 @@ public class MainViewModel : ViewModelBase
 
     public void OpenMountedFolders()
     {
-        var mounted = DashboardVM.DriveCards
-            .Where(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter))
-            .ToList();
-        if (mounted.Count == 0)
+        // Ouvre "Ce PC" plutot qu'un lecteur monte en particulier : avec plusieurs lecteurs
+        // reseau connectes, choisir lequel ouvrir n'a pas de reponse evidente et finissait
+        // par paraitre arbitraire. "Ce PC" les liste tous, l'utilisateur choisit lui-meme.
+        try
         {
-            return;
+            Process.Start(new ProcessStartInfo("explorer.exe", "shell:MyComputerFolder") { UseShellExecute = true });
         }
-
-        foreach (DriveCardViewModel card in mounted)
+        catch (Exception ex)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", card.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-            }
+            _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
         }
     }
 
@@ -402,17 +394,15 @@ public class MainViewModel : ViewModelBase
         if (_openExplorerAfterConnect)
         {
             _openExplorerAfterConnect = false;
-            string? letter = _sessionState.EffectiveDriveLetters.Values.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(letter))
+            // "Ce PC" plutot qu'un lecteur en particulier : avec plusieurs lecteurs reseau
+            // connectes, Values.FirstOrDefault() choisissait un lecteur sans ordre garanti.
+            try
             {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-                }
+                Process.Start(new ProcessStartInfo("explorer.exe", "shell:MyComputerFolder") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
             }
         }
         await NotifyAsync("NAS Connector", "Connexion terminée. Les lecteurs du profil sont disponibles.");
