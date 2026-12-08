@@ -257,25 +257,15 @@ public class MainViewModel : ViewModelBase
 
     public void OpenMountedFolders()
     {
-        var mounted = DashboardVM.DriveCards
-            .Where(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter))
-            .ToList();
-        if (mounted.Count == 0)
+        bool anyMounted = DashboardVM.DriveCards.Any(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
+        if (!anyMounted)
         {
             return;
         }
 
-        foreach (DriveCardViewModel card in mounted)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", card.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-            }
-        }
+        // "Ce PC" (tous les lecteurs reseau et locaux), pas un lecteur precis : on ne sait pas
+        // lequel l'utilisateur veut voir, et ouvrir un lecteur au hasard etait la source du bug.
+        OpenThisPc();
     }
 
     public void OpenActiveLocation()
@@ -287,23 +277,27 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        DriveCardViewModel? mounted = DashboardVM.DriveCards.FirstOrDefault(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
-        if (mounted != null)
+        bool anyMounted = DashboardVM.DriveCards.Any(card => card.IsMounted && !string.IsNullOrWhiteSpace(card.DriveLetter));
+        if (anyMounted)
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", mounted.DriveLetter.TrimEnd('\\') + "\\") { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-            }
-
+            OpenThisPc();
             return;
         }
 
         _openExplorerAfterConnect = false;
         OpenConnectDialog();
+    }
+
+    private void OpenThisPc()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", "shell:MyComputerFolder") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
+        }
     }
 
     public void OpenConnectDialog()
