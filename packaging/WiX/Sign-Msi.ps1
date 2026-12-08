@@ -7,7 +7,7 @@
 # reconnue si une confiance Windows SmartScreen totale est recherchee.
 param([Parameter(Mandatory = $true)][string]$MsiPath)
 
-$subject = 'CN=Corentin. P / Nas Connector APP'
+$subject = 'CN=Corentin P., O=NAS Connector Edition'
 $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
     Where-Object { $_.Subject -eq $subject -and $_.NotAfter -gt (Get-Date) } |
     Select-Object -First 1
