@@ -7,7 +7,7 @@ using NasConnector.Infrastructure.Win32;
 
 namespace NasConnector.App.ViewModels;
 
-public class ConnectDialogViewModel : ViewModelBase
+public class ConnectDialogViewModel : ViewModelBase, IDisposable
 {
     private readonly ISmbService _smbService;
     private readonly ICredentialVault _credentialVault;
@@ -113,13 +113,19 @@ public class ConnectDialogViewModel : ViewModelBase
 
         ConnectCommand = new AsyncRelayCommand(ExecuteConnectAsync, () => CanInteract);
         CloseSelectedConnectionCommand = new AsyncRelayCommand(CloseSelectedConnectionAsync, () => CanInteract);
-        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false));
+        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false), () => CanInteract);
 
         InitializeCredentials();
     }
 
     public void SetPassword(SecureString pass)
     {
+        if (ReferenceEquals(pass, _securePassword))
+        {
+            return;
+        }
+
+        _securePassword.Dispose();
         _securePassword = pass;
     }
 
@@ -143,11 +149,16 @@ public class ConnectDialogViewModel : ViewModelBase
             }
             if (savedPass != null)
             {
-                _securePassword = savedPass;
+                SetPassword(savedPass);
                 RememberPassword = true;
                 HasSavedCredentials = true;
             }
         }
+    }
+
+    public void Dispose()
+    {
+        _securePassword.Dispose();
     }
 
     /// <summary>

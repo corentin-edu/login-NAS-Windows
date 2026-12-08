@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NasConnector.Core.Services;
 using NasConnector.Core.Utilities;
+using NasConnector.Infrastructure.Win32;
 
 namespace NasConnector.Infrastructure.Updates;
 
@@ -174,6 +175,19 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                     File.Delete(path);
                     return null;
                 }
+
+                _logger?.Info("MAJ : empreinte SHA-256 du .msi verifiee avec succes.");
+            }
+
+            // Verification Authenticode en complement du SHA-256 : un .msi non signe est accepte
+            // (limitation connue, le projet n'est pas encore signe par un editeur reconnu), mais une
+            // signature invalide ou alteree bloque toujours l'installation.
+            AuthenticodeStatus signature = WinTrustNative.Verify(path);
+            if (signature == AuthenticodeStatus.Invalid)
+            {
+                _logger?.Error("MAJ : signature Authenticode du .msi invalide ou alteree, fichier supprime.");
+                File.Delete(path);
+                return null;
             }
 
             _logger?.Info($"MAJ : .msi telecharge et mis en cache vers {path}.");
