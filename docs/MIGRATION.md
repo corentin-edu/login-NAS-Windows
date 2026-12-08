@@ -2,8 +2,6 @@
 
 NAS Connector est une application C# autonome. Elle lit, si vous le demandez, l'ancien fichier de configuration JSON. Elle ne lance aucun script et n'en installe aucun.
 
-Les archives historiques du projet précédent sont conservées dans le dossier `Backup/` du dépôt de sources. Elles ne font pas partie de l'application, de l'installateur, ni du fonctionnement.
-
 ---
 
 ## 1. Ce qui est repris
