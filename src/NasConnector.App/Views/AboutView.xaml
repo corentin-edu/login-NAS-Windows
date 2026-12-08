@@ -66,11 +66,8 @@
                         <Border Background="{DynamicResource NavSelectedBrush}" CornerRadius="8" Padding="8,3" Margin="0,0,6,0">
                             <TextBlock Text="{Binding AppVersion, StringFormat='Version {0}'}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
                         </Border>
-                        <Border Background="{DynamicResource NavSelectedBrush}" CornerRadius="8" Padding="8,3" Margin="0,0,6,0">
-                            <TextBlock Text="🎓 Projet pédagogique" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
-                        </Border>
                         <Border Background="{DynamicResource NavSelectedBrush}" CornerRadius="8" Padding="8,3">
-                            <TextBlock Text="✨ Assisté par IA" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                            <TextBlock Text="🎓 Projet pédagogique" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
                         </Border>
                     </WrapPanel>
                     <TextBlock Text="{Binding Description}" Style="{StaticResource Hint}" />
@@ -185,21 +182,19 @@
                             <Border Background="{DynamicResource InsetBackgroundBrush}" CornerRadius="8" Padding="12,10" Margin="0,0,0,6">
                                 <StackPanel>
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding PublishedAt, StringFormat='{}{0:dd/MM/yyyy}'}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" />
-                                        <TextBlock Text="{Binding Version}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" />
+                                        <TextBlock Text="{Binding Version, StringFormat='Version {0}'}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,4,0,0" FontSize="12">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Notes}" Value="">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Highlights}" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,4">
+                                                    <TextBlock DockPanel.Dock="Left" Text="•" Margin="0,0,6,0" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

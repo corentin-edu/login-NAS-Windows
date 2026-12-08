@@ -17,14 +17,6 @@ public sealed class UpdateCheckResult
     public string? MsiSha256 { get; init; }
 }
 
-/// <summary>Une entree de l'historique des mises a jour (ecran "changelog").</summary>
-public sealed class ReleaseHistoryEntry
-{
-    public string Version { get; init; } = string.Empty;
-    public string Notes { get; init; } = string.Empty;
-    public DateTimeOffset? PublishedAt { get; init; }
-}
-
 /// <summary>
 /// Consultation du catalogue de versions, et installation silencieuse du .msi
 /// quand une mise a jour automatique via Velopack n'est pas possible (installation MSI).
@@ -51,10 +43,4 @@ public interface IUpdateCatalog
     /// echoue. L'appelant doit fermer l'application ensuite pour liberer les fichiers.
     /// </summary>
     Task<bool> LaunchMsiInstallerAsync(string msiPath, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Liste les dernieres releases publiees (pas seulement la plus recente), pour l'ecran
-    /// "historique des mises a jour". Renvoie une liste vide en cas d'echec reseau.
-    /// </summary>
-    Task<List<ReleaseHistoryEntry>> ListRecentReleasesAsync(string? repository, int maxCount = 10, CancellationToken cancellationToken = default);
 }

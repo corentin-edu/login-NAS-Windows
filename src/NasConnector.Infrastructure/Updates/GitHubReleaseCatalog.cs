@@ -107,50 +107,6 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
     }
 
-    public async Task<List<ReleaseHistoryEntry>> ListRecentReleasesAsync(string? repository, int maxCount = 10, CancellationToken cancellationToken = default)
-    {
-        var entries = new List<ReleaseHistoryEntry>();
-        if (!TrySplitRepository(repository, out string owner, out string repo))
-        {
-            return entries;
-        }
-
-        try
-        {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("NASConnector");
-            using var response = await client.GetAsync(
-                $"https://api.github.com/repos/{owner}/{repo}/releases?per_page={maxCount}", cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                _logger?.Warning($"MAJ : reponse invalide pour l'historique des mises a jour, code {(int)response.StatusCode}");
-                return entries;
-            }
-
-            using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            foreach (JsonElement release in document.RootElement.EnumerateArray())
-            {
-                string tag = release.TryGetProperty("tag_name", out JsonElement tagEl) ? tagEl.GetString() ?? string.Empty : string.Empty;
-                if (tag.Length == 0)
-                {
-                    continue;
-                }
-
-                string notes = release.TryGetProperty("body", out JsonElement bodyEl) ? (bodyEl.GetString() ?? string.Empty).Trim() : string.Empty;
-                DateTimeOffset? publishedAt = release.TryGetProperty("published_at", out JsonElement dateEl) &&
-                    DateTimeOffset.TryParse(dateEl.GetString(), out DateTimeOffset parsed) ? parsed : null;
-
-                entries.Add(new ReleaseHistoryEntry { Version = tag, Notes = notes, PublishedAt = publishedAt });
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger?.Error("MAJ : echec de la lecture de l'historique des mises a jour", ex);
-        }
-
-        return entries;
-    }
-
     private static string UpdateCacheDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NASConnector", "updates");
 

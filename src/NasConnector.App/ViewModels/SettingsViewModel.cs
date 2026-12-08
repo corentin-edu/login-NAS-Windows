@@ -159,7 +159,7 @@ public class SettingsViewModel : ViewModelBase
         set => SetProperty(ref _isUpdateHistoryVisible, value);
     }
 
-    public ObservableCollection<ReleaseHistoryEntry> UpdateHistory { get; } = new();
+    public ChangelogEntry[] UpdateHistory => AppChangelog.Entries;
 
     public AsyncRelayCommand SaveSettingsCommand { get; }
     public AsyncRelayCommand CreateBackupCommand { get; }
@@ -168,7 +168,7 @@ public class SettingsViewModel : ViewModelBase
     public AsyncRelayCommand CheckForUpdatesCommand { get; }
     public AsyncRelayCommand ExportSettingsCommand { get; }
     public AsyncRelayCommand ImportSettingsCommand { get; }
-    public AsyncRelayCommand ShowUpdateHistoryCommand { get; }
+    public RelayCommand ShowUpdateHistoryCommand { get; }
 
     public event Action? RequestMigrationDialog;
     public event Action? SettingsSaved;
@@ -193,29 +193,7 @@ public class SettingsViewModel : ViewModelBase
         CheckForUpdatesCommand = new AsyncRelayCommand(CheckForUpdatesAsync);
         ExportSettingsCommand = new AsyncRelayCommand(ExportSettingsAsync);
         ImportSettingsCommand = new AsyncRelayCommand(ImportSettingsAsync);
-        ShowUpdateHistoryCommand = new AsyncRelayCommand(ShowUpdateHistoryAsync);
-    }
-
-    /// <summary>
-    /// Affiche (ou masque, en bascule) l'historique des mises a jour publiees. Interroge le
-    /// catalogue a chaque ouverture : la liste n'est jamais mise en cache sur le disque.
-    /// </summary>
-    private async Task ShowUpdateHistoryAsync()
-    {
-        if (IsUpdateHistoryVisible)
-        {
-            IsUpdateHistoryVisible = false;
-            return;
-        }
-
-        List<ReleaseHistoryEntry> releases = await _updateCatalog.ListRecentReleasesAsync(UpdateSource.Repository);
-        UpdateHistory.Clear();
-        foreach (ReleaseHistoryEntry release in releases)
-        {
-            UpdateHistory.Add(release);
-        }
-
-        IsUpdateHistoryVisible = true;
+        ShowUpdateHistoryCommand = new RelayCommand(() => IsUpdateHistoryVisible = !IsUpdateHistoryVisible);
     }
 
     private static readonly JsonSerializerOptions SettingsJsonOptions = new() { WriteIndented = true };
