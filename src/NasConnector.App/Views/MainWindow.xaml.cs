@@ -73,6 +73,10 @@ public partial class MainWindow : Window
 
         _viewModel.ShowConnectDialogRequested += ShowConnectDialog;
         _viewModel.ShowMigrationDialogRequested += ShowMigrationDialog;
+
+        // Le partage reseau se demonte souvent pendant la veille/hibernation : on retente une
+        // connexion silencieuse (identifiants deja sauvegardes uniquement) au reveil du PC.
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(MainViewModel.IsDarkMode))
@@ -149,6 +153,14 @@ public partial class MainWindow : Window
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            Dispatcher.BeginInvoke(new Action(() => _ = _viewModel.ReconnectAfterWakeAsync()));
+        }
+    }
+
     private void ShowConnectDialog(ConnectDialogViewModel dialogVm)
     {
         var dialog = new ConnectDialog(dialogVm)
@@ -179,6 +191,10 @@ public partial class MainWindow : Window
                 await _viewModel.SettingsVM.InstallPendingUpdateOnExitAsync();
             }
 
+            // SystemEvents est un event statique partage par tout le processus : sans ce
+            // desabonnement, la fenetre (et la vue-modele qu'elle capture) ne serait jamais
+            // liberee par le ramasse-miettes.
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _trayManager.Dispose();
             base.OnClosing(e);
             return;

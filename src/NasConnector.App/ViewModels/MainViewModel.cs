@@ -350,6 +350,55 @@ public class MainViewModel : ViewModelBase
         ShowConnectDialogRequested?.Invoke(dialogVm);
     }
 
+    /// <summary>
+    /// Tente une reconnexion silencieuse au profil actif apres un reveil du PC (veille ou
+    /// hibernation) : le partage reseau se demonte souvent pendant la veille. N'affiche jamais
+    /// le dialogue de connexion et ne fait rien si aucun identifiant n'a ete sauvegarde, ou si
+    /// la connexion est deja active.
+    /// </summary>
+    public async Task ReconnectAfterWakeAsync()
+    {
+        if (DashboardVM.ActiveProfile == null || DashboardVM.IsConnected)
+        {
+            return;
+        }
+
+        var dialogVm = new ConnectDialogViewModel(
+            DashboardVM.ActiveProfile,
+            _smbService,
+            _credentialVault,
+            _profileRepository,
+            _logger);
+
+        if (!dialogVm.HasSavedCredentials)
+        {
+            return;
+        }
+
+        bool success = false;
+        dialogVm.RequestClose += (ok) => success = ok;
+
+        _logger.Info("Reveil du PC detecte : tentative de reconnexion automatique au profil actif.");
+        await dialogVm.TryAutoConnectAsync();
+
+        if (success && DashboardVM.ActiveProfile != null)
+        {
+            _sessionState.ProfileId = DashboardVM.ActiveProfile.Id;
+            _sessionState.ProfileName = DashboardVM.ActiveProfile.Name;
+            _sessionState.ConnectedServer = DashboardVM.ActiveProfile.ServerAddress;
+            _sessionState.AuthenticatedUsername = dialogVm.Username;
+            _sessionState.ConnectedAt = DateTime.Now;
+            _sessionState.EffectiveDriveLetters.Clear();
+            foreach (var pair in dialogVm.ConnectedDrives)
+            {
+                _sessionState.EffectiveDriveLetters[pair.Key] = pair.Value;
+            }
+
+            _logger.Info("Reconnexion automatique apres reveil reussie.");
+            await FinishSuccessfulConnectionAsync();
+        }
+    }
+
     public async Task ExecuteDisconnectAsync()
     {
         if (DashboardVM.ActiveProfile == null) return;

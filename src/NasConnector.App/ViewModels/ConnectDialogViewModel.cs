@@ -123,6 +123,13 @@ public class ConnectDialogViewModel : ViewModelBase
         _securePassword = pass;
     }
 
+    /// <summary>
+    /// Vrai si un mot de passe a ete retrouve dans le Gestionnaire d'identifiants Windows a
+    /// la construction : une reconnexion automatique (ex: apres reveil du PC) ne peut etre
+    /// tentee sans demander l'utilisateur que dans ce cas.
+    /// </summary>
+    public bool HasSavedCredentials { get; private set; }
+
     private void InitializeCredentials()
     {
         Username = Profile.RememberedUsername;
@@ -138,9 +145,17 @@ public class ConnectDialogViewModel : ViewModelBase
             {
                 _securePassword = savedPass;
                 RememberPassword = true;
+                HasSavedCredentials = true;
             }
         }
     }
+
+    /// <summary>
+    /// Tente une reconnexion silencieuse avec les identifiants deja retrouves dans le
+    /// Gestionnaire d'identifiants Windows, sans jamais afficher le dialogue. Ne fait rien si
+    /// aucun mot de passe sauvegarde n'a ete trouve : impossible de deviner le mot de passe.
+    /// </summary>
+    public Task TryAutoConnectAsync() => HasSavedCredentials ? ExecuteConnectAsync() : Task.CompletedTask;
 
     private async Task ExecuteConnectAsync()
     {
