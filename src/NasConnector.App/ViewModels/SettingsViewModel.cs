@@ -667,7 +667,7 @@ public class SettingsViewModel : ViewModelBase
                 Version.TryParse(textResult.RemoteVersion.TrimStart('v', 'V'), out var remote) &&
                 local > remote)
             {
-                UpdateStatus = $"Tu es une version premium ! La version officielle est V{textResult.RemoteVersion}, toi tu as V{CurrentVersion}.";
+                UpdateStatus = $"Vous êtes à jour (version {CurrentVersion}, en avance sur la version publiée {textResult.RemoteVersion}).";
                 return;
             }
         }

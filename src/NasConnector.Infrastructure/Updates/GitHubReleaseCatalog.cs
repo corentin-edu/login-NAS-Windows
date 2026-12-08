@@ -190,6 +190,17 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
                 }
             }
 
+            await file.DisposeAsync();
+            if (totalBytes is > 0 && readTotal != totalBytes.Value)
+            {
+                // Connexion coupee en cours de route (reseau domestique instable) : le fichier
+                // est incomplet, l'installer echouerait silencieusement dessus plus tard. On le
+                // supprime et on signale un echec tout de suite, au lieu de le mettre en cache.
+                _logger?.Error($"MAJ : telechargement incomplet ({readTotal}/{totalBytes} octets), .msi supprime.");
+                File.Delete(path);
+                return null;
+            }
+
             _logger?.Info($"MAJ : .msi telecharge et mis en cache vers {path}.");
             return path;
         }
