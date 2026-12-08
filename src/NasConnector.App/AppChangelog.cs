@@ -19,7 +19,7 @@ public static class AppChangelog
     [
         new ChangelogEntry
         {
-            Version = "0.5.6",
+            Version = "0.5.7",
             Date = "Décembre 2026",
             Highlights =
             [
