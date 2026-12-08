@@ -44,6 +44,11 @@ public partial class MainWindow : Window
             onOpenSharesRequested: () => Dispatcher.Invoke(_viewModel.OpenMountedFolders),
             onExitRequested: () => Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (!ConfirmCloseConnectionIfNeeded())
+                {
+                    return;
+                }
+
                 _isExplicitExit = true;
                 Close();
             })));
@@ -272,6 +277,11 @@ public partial class MainWindow : Window
                 return;
             }
 
+            if (!ConfirmCloseConnectionIfNeeded())
+            {
+                return;
+            }
+
             _isExplicitExit = true;
             _trayManager.Dispose();
             // Close() ne peut pas etre rappele de maniere fiable juste apres e.Cancel = true
@@ -284,6 +294,25 @@ public partial class MainWindow : Window
         {
             _closeHandlingInProgress = false;
         }
+    }
+
+    // Securite demandee : fermer l'app pendant qu'un NAS est connecte demonte les lecteurs
+    // reseau sans prevenir (fichiers ouverts compris). On confirme avant, que ce soit via la
+    // croix (minimisation en tray desactivee) ou "Quitter" dans le menu de la zone de notification.
+    private bool ConfirmCloseConnectionIfNeeded()
+    {
+        if (!_viewModel.SessionState.IsConnected)
+        {
+            return true;
+        }
+
+        var result = AppDialog.Show(
+            "Un NAS est actuellement connecté. Fermer l'application va démonter les lecteurs réseau et couper la connexion.\n\nTerminer la connexion et quitter ?",
+            "Terminer la connexion ?",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        return result == MessageBoxResult.Yes;
     }
 }
 
