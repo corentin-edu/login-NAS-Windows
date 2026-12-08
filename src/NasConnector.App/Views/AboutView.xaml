@@ -156,7 +156,7 @@
                 <Border Height="1" Background="{DynamicResource CardBorderBrush}" Margin="0,12,0,8" />
                 <Button Command="{Binding DataContext.SettingsVM.ShowUpdateHistoryCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                     <Button.Style>
-                        <Style TargetType="Button">
+                        <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
                             <Setter Property="Content" Value="Voir l'historique des mises à jour" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding DataContext.SettingsVM.IsUpdateHistoryVisible, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
