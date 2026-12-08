@@ -50,7 +50,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
             string body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode || !TryReadTag(body, out string tag))
             {
-                _logger?.Warning($"MAJ : reponse GitHub invalide, code {(int)response.StatusCode}");
+                _logger?.Warning($"MAJ : reponse du service de mise a jour invalide, code {(int)response.StatusCode}");
                 return new UpdateCheckResult
                 {
                     ContactedServer = true,
@@ -84,7 +84,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or SocketException)
         {
-            _logger?.Error("MAJ : echec reseau lors de la verification GitHub", ex);
+            _logger?.Error("MAJ : echec reseau lors de la verification de mise a jour", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
@@ -93,7 +93,7 @@ public sealed class GitHubReleaseCatalog : IUpdateCatalog
         }
         catch (Exception ex)
         {
-            _logger?.Error("MAJ : echec inattendu lors de la verification GitHub", ex);
+            _logger?.Error("MAJ : echec inattendu lors de la verification de mise a jour", ex);
             return new UpdateCheckResult
             {
                 ContactedServer = false,
