@@ -1,11 +1,14 @@
+using System.ComponentModel;
+
 namespace NasConnector.Core.Models;
 
 /// <summary>
 /// Représente un profil de configuration complet d'un serveur NAS ou partage réseau.
 /// Aucun paramètre n'est codé en dur : l'utilisateur configure librement chaque propriété.
 /// </summary>
-public class NasProfile
+public class NasProfile : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
     public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
@@ -34,10 +37,25 @@ public class NasProfile
     /// </summary>
     public bool IsDefault { get; set; } = false;
 
+    private bool _isPinned;
+
     /// <summary>
     /// Si vrai, ce profil est épinglé en haut de la liste "Mes NAS" pour un accès rapide.
+    /// Notifie l'UI : sans ça, l'étoile et le badge "Épinglé" ne se mettaient à jour qu'au
+    /// rechargement complet de la liste (l'objet profil n'était pas un modèle WPF).
     /// </summary>
-    public bool IsPinned { get; set; } = false;
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set
+        {
+            if (_isPinned != value)
+            {
+                _isPinned = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinned)));
+            }
+        }
+    }
 
     /// <summary>
     /// Liste personnalisée des partages associés à ce profil.

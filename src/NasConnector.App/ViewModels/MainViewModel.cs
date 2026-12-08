@@ -288,7 +288,7 @@ public class MainViewModel : ViewModelBase
         OpenConnectDialog();
     }
 
-    private void OpenThisPc()
+    public void OpenThisPc()
     {
         try
         {

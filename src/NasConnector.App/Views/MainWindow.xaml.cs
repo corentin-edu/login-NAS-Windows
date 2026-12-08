@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel;
-using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -42,16 +41,7 @@ public partial class MainWindow : Window
             this,
             onConnectRequested: () => Dispatcher.Invoke(() => _viewModel.OpenConnectDialog()),
             onDisconnectRequested: () => Dispatcher.Invoke(() => _ = _viewModel.ExecuteDisconnectAsync()),
-            onOpenSharesRequested: () => Dispatcher.Invoke(() =>
-            {
-                foreach (var card in _viewModel.DashboardVM.DriveCards)
-                {
-                    if (card.IsMounted)
-                    {
-                        try { Process.Start("explorer.exe", card.DriveLetter + @"\"); } catch { }
-                    }
-                }
-            }),
+            onOpenSharesRequested: () => Dispatcher.Invoke(_viewModel.OpenMountedFolders),
             onExitRequested: () => Dispatcher.BeginInvoke(new Action(() =>
             {
                 _isExplicitExit = true;
