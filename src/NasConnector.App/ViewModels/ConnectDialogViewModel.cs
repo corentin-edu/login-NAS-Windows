@@ -113,7 +113,7 @@ public class ConnectDialogViewModel : ViewModelBase, IDisposable
 
         ConnectCommand = new AsyncRelayCommand(ExecuteConnectAsync, () => CanInteract);
         CloseSelectedConnectionCommand = new AsyncRelayCommand(CloseSelectedConnectionAsync, () => CanInteract);
-        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false));
+        CancelCommand = new RelayCommand(() => RequestClose?.Invoke(false), () => CanInteract);
 
         InitializeCredentials();
     }

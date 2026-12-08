@@ -19,6 +19,14 @@ public partial class ConnectDialog : Window
             Close();
         };
 
+        Closing += (s, e) =>
+        {
+            if (_viewModel.IsBusy)
+            {
+                e.Cancel = true;
+            }
+        };
+
         Closed += (s, e) => _viewModel.Dispose();
 
         Loaded += (s, e) =>

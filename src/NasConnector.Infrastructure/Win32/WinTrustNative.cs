@@ -96,13 +96,20 @@ public static class WinTrustNative
             try
             {
                 Marshal.StructureToPtr(trustData, trustDataPtr, false);
-                uint result = WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, trustDataPtr);
-
-                // L'etat verifie doit toujours etre ferme pour liberer les ressources internes de WinTrust.
-                var closeData = Marshal.PtrToStructure<WINTRUST_DATA>(trustDataPtr);
-                closeData.dwStateAction = WTD_STATEACTION_CLOSE;
-                Marshal.StructureToPtr(closeData, trustDataPtr, false);
-                WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, trustDataPtr);
+                uint result;
+                try
+                {
+                    result = WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, trustDataPtr);
+                }
+                finally
+                {
+                    // L'etat verifie doit toujours etre ferme pour liberer les ressources internes de
+                    // WinTrust, meme si WinVerifyTrust a leve une exception plus haut.
+                    var closeData = Marshal.PtrToStructure<WINTRUST_DATA>(trustDataPtr);
+                    closeData.dwStateAction = WTD_STATEACTION_CLOSE;
+                    Marshal.StructureToPtr(closeData, trustDataPtr, false);
+                    WinVerifyTrust(IntPtr.Zero, WINTRUST_ACTION_GENERIC_VERIFY_V2, trustDataPtr);
+                }
 
                 return result switch
                 {
@@ -118,6 +125,9 @@ public static class WinTrustNative
         }
         finally
         {
+            // DestroyStructure libere aussi le buffer natif alloue par StructureToPtr pour
+            // pcwszFilePath (une chaine marshalee) ; FreeHGlobal seul laissait fuir ce buffer.
+            Marshal.DestroyStructure<WINTRUST_FILE_INFO>(fileInfoPtr);
             Marshal.FreeHGlobal(fileInfoPtr);
         }
     }
