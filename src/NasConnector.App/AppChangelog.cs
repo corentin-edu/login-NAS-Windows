@@ -29,6 +29,8 @@ public static class AppChangelog
                 "Correctifs de fiabilité : connexion multi-utilisateurs sur un même PC, détection de mot de passe incorrect, statut de connexion au NAS.",
                 "Ouverture des partages réseau toujours via « Ce PC », y compris depuis le menu de la zone de notification.",
                 "Épingler/désépingler un NAS dans « Mes NAS » se voit maintenant immédiatement, sans quitter la page.",
+                "Confirmation avant de fermer l'application si un NAS est connecté.",
+                "Avertissement avant de perdre des modifications non enregistrées sur « Mes NAS ».",
             ]
         }
     ];

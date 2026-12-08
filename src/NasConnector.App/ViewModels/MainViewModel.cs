@@ -118,7 +118,16 @@ public class MainViewModel : ViewModelBase
         HelpVM = new HelpViewModel();
         AboutVM = new AboutViewModel(logger);
 
-        NavigateCommand = new RelayCommand<NavigationSection>(sec => CurrentSection = sec);
+        NavigateCommand = new RelayCommand<NavigationSection>(sec =>
+        {
+            if (CurrentSection == NavigationSection.Profiles && sec != NavigationSection.Profiles
+                && !ProfilesVM.ConfirmDiscardChangesIfNeeded())
+            {
+                return;
+            }
+
+            CurrentSection = sec;
+        });
         RequestConnectCommand = new RelayCommand(OpenConnectDialog, () => DashboardVM.HasProfile && !DashboardVM.IsConnected);
         RequestDisconnectCommand = new AsyncRelayCommand(ExecuteDisconnectAsync, () => DashboardVM.IsConnected);
         OpenFoldersCommand = new RelayCommand(OpenMountedFolders, () => DashboardVM.IsConnected);

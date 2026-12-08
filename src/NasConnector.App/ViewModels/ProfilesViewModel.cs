@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
 using NasConnector.App.Services;
@@ -19,6 +20,7 @@ public class ProfilesViewModel : ViewModelBase
     private NasProfile? _selectedProfile;
     private NasProfile? _editingProfile;
     private bool _isEditing;
+    private string? _editingSnapshotJson;
 
     public ObservableCollection<NasProfile> Profiles { get; } = new();
 
@@ -161,7 +163,13 @@ public class ProfilesViewModel : ViewModelBase
         _smbService = smbService;
         _logger = logger;
 
-        AddProfileCommand = new RelayCommand(AddNewProfile);
+        AddProfileCommand = new RelayCommand(() =>
+        {
+            if (ConfirmDiscardChangesIfNeeded())
+            {
+                AddNewProfile();
+            }
+        });
         DuplicateProfileCommand = new RelayCommand(DuplicateProfile, () => HasSelectedProfile);
         DeleteProfileCommand = new RelayCommand(DeleteProfile, () => HasSelectedProfile);
         SaveProfileCommand = new AsyncRelayCommand(SaveProfileAsync, () => HasSelectedProfile);
@@ -172,7 +180,15 @@ public class ProfilesViewModel : ViewModelBase
         ImportProfileCommand = new AsyncRelayCommand(ImportProfileAsync);
         OpenAccessHelpCommand = new RelayCommand(OpenAccessHelp, () => EditingProfile != null);
         CreateShortcutCommand = new RelayCommand(CreateShortcut, () => HasSelectedProfile);
-        SelectProfileCommand = new RelayCommand<NasProfile>(profile => SelectedProfile = profile);
+        SelectProfileCommand = new RelayCommand<NasProfile>(profile =>
+        {
+            if (profile == null || profile == SelectedProfile || !ConfirmDiscardChangesIfNeeded())
+            {
+                return;
+            }
+
+            SelectedProfile = profile;
+        });
         DeleteProfileItemCommand = new RelayCommand<NasProfile>(profile =>
         {
             if (profile == null)
@@ -261,7 +277,39 @@ public class ProfilesViewModel : ViewModelBase
             IsEditing = false;
         }
 
+        _editingSnapshotJson = EditingProfile == null ? null : JsonSerializer.Serialize(EditingProfile);
         RefreshGuide();
+    }
+
+    /// <summary>
+    /// Vrai si la fiche en cours d'edition differe de ce qui a ete charge/enregistre en
+    /// dernier : sans ce controle, changer de NAS selectionne, ajouter un NAS ou quitter la
+    /// page perdait silencieusement toute modification non enregistree.
+    /// </summary>
+    private bool HasUnsavedEdits()
+    {
+        if (EditingProfile == null || _editingSnapshotJson == null)
+        {
+            return false;
+        }
+
+        return JsonSerializer.Serialize(EditingProfile) != _editingSnapshotJson;
+    }
+
+    public bool ConfirmDiscardChangesIfNeeded()
+    {
+        if (!HasUnsavedEdits())
+        {
+            return true;
+        }
+
+        var result = AppDialog.Show(
+            "Ce NAS a des modifications non enregistrées. Elles seront perdues si vous continuez.\n\nContinuer sans enregistrer ?",
+            "Modifications non enregistrées",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        return result == MessageBoxResult.Yes;
     }
 
     private void AddNewProfile()
@@ -476,7 +524,7 @@ public class ProfilesViewModel : ViewModelBase
             Filter = "Profils NAS (*.nasprofile;*.json)|*.nasprofile;*.json|Tous les fichiers (*.*)|*.*"
         };
 
-        if (ofd.ShowDialog() == true)
+        if (ofd.ShowDialog() == true && ConfirmDiscardChangesIfNeeded())
         {
             try
             {

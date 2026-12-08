@@ -2,6 +2,7 @@
 using System.Text.Json;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
+using NasConnector.Core.Utilities;
 
 namespace NasConnector.Infrastructure.Storage;
 
@@ -171,6 +172,9 @@ public class JsonProfileRepository : IProfileRepository
         imported.Id = Guid.NewGuid();
         imported.IsDefault = false;
         imported.RememberedUsername = string.Empty;
+        // Meme nettoyage que la creation/modification manuelle (SaveProfileAsync) : un fichier
+        // importe ne doit pas echapper a la normalisation de l'adresse.
+        imported.ServerAddress = ServerAddressValidator.Normalize(imported.ServerAddress);
 
         return imported;
     }
