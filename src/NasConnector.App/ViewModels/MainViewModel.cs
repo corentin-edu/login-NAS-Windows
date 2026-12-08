@@ -454,18 +454,7 @@ public class MainViewModel : ViewModelBase
         if (_openExplorerAfterConnect)
         {
             _openExplorerAfterConnect = false;
-            string? letter = _sessionState.EffectiveDriveLetters.Values.FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(letter))
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warning($"Impossible d'ouvrir l'Explorateur : {ex.Message}");
-                }
-            }
+            OpenThisPc();
         }
         await NotifyAsync("NAS Connector", "Connexion terminée. Les lecteurs du profil sont disponibles.");
     }
@@ -486,33 +475,13 @@ public class MainViewModel : ViewModelBase
             return;
         }
 
-        foreach (var share in profile.Shares.Where(share => share.OpenInExplorerOnConnect))
+        bool anyFlagged = profile.Shares.Where(share => share.OpenInExplorerOnConnect)
+            .Any(share => _sessionState.EffectiveDriveLetters.TryGetValue(share.ShareName, out var letter)
+                && NasConnector.Core.Utilities.DriveLetterHelper.IsValidDriveLetter(letter));
+        if (anyFlagged)
         {
-            if (!_sessionState.EffectiveDriveLetters.TryGetValue(share.ShareName, out var letter))
-            {
-                continue;
-            }
-
-            if (!NasConnector.Core.Utilities.DriveLetterHelper.IsValidDriveLetter(letter))
-            {
-                continue;
-            }
-
-            try
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", DriveRoot(letter)) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warning($"Impossible d'ouvrir l'Explorateur pour {letter} : {ex.Message}");
-            }
+            OpenThisPc();
         }
-    }
-
-    private static string DriveRoot(string letter)
-    {
-        string normalized = NasConnector.Core.Utilities.DriveLetterHelper.NormalizeDriveLetter(letter);
-        return normalized.TrimEnd('\\') + @"\";
     }
 
     private async Task NotifyAsync(string title, string message)
