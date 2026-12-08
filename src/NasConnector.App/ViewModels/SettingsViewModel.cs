@@ -357,7 +357,7 @@ public class SettingsViewModel : ViewModelBase
         if (announce)
         {
             StatusMessage = "Paramètres enregistrés avec succès.";
-            AppDialog.Show("Paramètres enregistrés avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+            ToastService.Instance.Show("Paramètres enregistrés avec succès.");
         }
     }
 

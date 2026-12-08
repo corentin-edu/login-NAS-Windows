@@ -261,5 +261,21 @@
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,20,24,16">
             <ContentControl x:Name="PageHost" Content="{Binding CurrentView}" />
         </ScrollViewer>
+
+        <Border x:Name="ToastHost" Grid.ColumnSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="0,0,0,28" Padding="18,13" CornerRadius="10" Opacity="0" Visibility="Collapsed"
+                Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="24" ShadowDepth="3" Opacity="0.22" Color="#000000" />
+            </Border.Effect>
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="ToastShift" Y="14" />
+            </Border.RenderTransform>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16"
+                           Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock x:Name="ToastText" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="380" FontWeight="SemiBold" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

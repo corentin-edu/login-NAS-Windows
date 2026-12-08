@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Windows;
 using Microsoft.Win32;
+using NasConnector.App.Services;
 using NasConnector.App.Views;
 using NasConnector.Core.Models;
 using NasConnector.Core.Services;
@@ -397,7 +398,7 @@ public class ProfilesViewModel : ViewModelBase
 
         _logger.Info($"Profil '{SelectedProfile.Name}' enregistre (serveur={SelectedProfile.ServerAddress}, partages={SelectedProfile.Shares.Count}).");
         ProfileSaved?.Invoke(SelectedProfile);
-        AppDialog.Show("Profil enregistré avec succès.", "Succès", MessageBoxButton.OK, MessageBoxImage.Information);
+        ToastService.Instance.Show("Profil enregistré avec succès.");
     }
 
     private async void SetSelectedAsDefault()

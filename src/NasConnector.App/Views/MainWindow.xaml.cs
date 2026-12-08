@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using NasConnector.App.Services;
 using NasConnector.App.ViewModels;
@@ -20,6 +21,7 @@ public partial class MainWindow : Window
     private bool _isExplicitExit;
     private bool _closeHandlingInProgress;
     private bool _isUpdateRestart;
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
 
     public MainWindow(MainViewModel viewModel, IProfileRepository profileRepository)
     {
@@ -73,6 +75,9 @@ public partial class MainWindow : Window
 
         _viewModel.ShowConnectDialogRequested += ShowConnectDialog;
         _viewModel.ShowMigrationDialogRequested += ShowMigrationDialog;
+
+        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); HideToast(); };
+        ToastService.Instance.ToastRequested += message => Dispatcher.BeginInvoke(new Action(() => ShowToast(message)));
 
         // Le partage reseau se demonte souvent pendant la veille/hibernation : on retente une
         // connexion silencieuse (identifiants deja sauvegardes uniquement) au reveil du PC.
@@ -159,6 +164,26 @@ public partial class MainWindow : Window
         {
             Dispatcher.BeginInvoke(new Action(() => _ = _viewModel.ReconnectAfterWakeAsync()));
         }
+    }
+
+    private void ShowToast(string message)
+    {
+        ToastText.Text = message;
+        ToastHost.Visibility = Visibility.Visible;
+        var fadeIn = new DoubleAnimation(ToastHost.Opacity, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+        var slideIn = new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        ToastHost.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+        ToastShift.BeginAnimation(TranslateTransform.YProperty, slideIn);
+
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    private void HideToast()
+    {
+        var fadeOut = new DoubleAnimation(ToastHost.Opacity, 0, TimeSpan.FromMilliseconds(220));
+        fadeOut.Completed += (_, _) => ToastHost.Visibility = Visibility.Collapsed;
+        ToastHost.BeginAnimation(UIElement.OpacityProperty, fadeOut);
     }
 
     private void ShowConnectDialog(ConnectDialogViewModel dialogVm)
