@@ -24,9 +24,11 @@ public partial class MainWindow : Window
     private bool _isSessionEnding;
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3.2) };
 
-    // Statut NAS : ping SMB de fond toutes les 45s, accéléré à 5s pendant 30s après un
-    // changement réseau (Wi-Fi coupé/retrouvé) pour confirmer vite sans spammer en continu.
-    private static readonly TimeSpan NormalReachabilityInterval = TimeSpan.FromSeconds(45);
+    // Statut NAS : ping SMB de fond toutes les 15s, accéléré à 5s dès qu'un ping échoue (coupure
+    // réseau, NAS éteint) et jusqu'à ce qu'il réussisse à nouveau. NetworkAvailabilityChanged
+    // (Wi-Fi coupé/retrouvé) accélère aussi, mais ne se déclenche pas de façon fiable pour le
+    // mode avion ou une coupure côté NAS : l'accélération sur échec ne dépend donc plus de lui.
+    private static readonly TimeSpan NormalReachabilityInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan FastReachabilityInterval = TimeSpan.FromSeconds(5);
     private readonly DispatcherTimer _reachabilityTimer = new() { Interval = NormalReachabilityInterval };
 
@@ -86,7 +88,13 @@ public partial class MainWindow : Window
         // connexion silencieuse (identifiants deja sauvegardes uniquement) au reveil du PC.
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
-        _reachabilityTimer.Tick += (_, _) => _ = _viewModel.DashboardVM.RefreshServerStatusAsync(silent: true);
+        _reachabilityTimer.Tick += async (_, _) =>
+        {
+            await _viewModel.DashboardVM.RefreshServerStatusAsync(silent: true);
+            _reachabilityTimer.Interval = _viewModel.DashboardVM.IsServerOnline
+                ? NormalReachabilityInterval
+                : FastReachabilityInterval;
+        };
         _reachabilityTimer.Start();
         NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         _viewModel.PropertyChanged += (_, args) =>
@@ -175,12 +183,14 @@ public partial class MainWindow : Window
 
     private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
     {
+        // Confirme tout de suite sans attendre le prochain top du minuteur de fond ; celui-ci
+        // choisit ensuite seul la cadence (rapide si hors ligne, normale sinon).
         Dispatcher.BeginInvoke(new Action(async () =>
         {
-            _reachabilityTimer.Interval = FastReachabilityInterval;
             await _viewModel.DashboardVM.RefreshServerStatusAsync(silent: true);
-            await Task.Delay(TimeSpan.FromSeconds(30));
-            _reachabilityTimer.Interval = NormalReachabilityInterval;
+            _reachabilityTimer.Interval = _viewModel.DashboardVM.IsServerOnline
+                ? NormalReachabilityInterval
+                : FastReachabilityInterval;
         }));
     }
 

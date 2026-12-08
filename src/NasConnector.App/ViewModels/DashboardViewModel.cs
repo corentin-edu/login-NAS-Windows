@@ -98,8 +98,14 @@ public class DashboardViewModel : ViewModelBase
     private int _networkTimeoutMs = NetworkTimeoutPolicy.DefaultMs;
     private int _driveRefreshGeneration;
     private ActiveSessionState? _session;
+    // Etat connu de la derniere verification, pour ne notifier que lors d'un VRAI changement
+    // (pas au tout premier controle, ou l'etat precedent est inconnu). Null = inconnu.
+    private bool? _lastKnownServerOnline;
 
     public ObservableCollection<DriveCardViewModel> DriveCards { get; } = new();
+
+    /// <summary>Notification Windows a afficher quand le NAS passe en ligne/hors ligne (nom du profil, en ligne).</summary>
+    public event Action<string, bool>? ServerOnlineStateChanged;
 
     public NasProfile? ActiveProfile
     {
@@ -108,6 +114,8 @@ public class DashboardViewModel : ViewModelBase
         {
             if (SetProperty(ref _activeProfile, value))
             {
+                // Ne pas comparer avec l'etat d'un autre NAS en changeant de profil actif.
+                _lastKnownServerOnline = null;
                 NotifyPresentation();
                 _ = RefreshServerStatusAsync();
             }
@@ -322,14 +330,32 @@ public class DashboardViewModel : ViewModelBase
             IsBusy = true;
         }
 
+        var profile = ActiveProfile;
+
         try
         {
-            IsServerOnline = await _diagnosticService.TestSmbPortAsync(ActiveProfile.ServerAddress, _networkTimeoutMs);
+            bool online = await _diagnosticService.TestSmbPortAsync(profile.ServerAddress, _networkTimeoutMs);
+
+            // Le profil actif peut avoir change pendant ce await (le test peut prendre jusqu'a
+            // _networkTimeoutMs, et le minuteur de fond tourne en continu) : revalider avant
+            // toute lecture/notification pour ne pas attribuer ce resultat au nouveau profil.
+            if (!ReferenceEquals(profile, ActiveProfile))
+            {
+                return;
+            }
+
+            IsServerOnline = online;
+            if (_lastKnownServerOnline.HasValue && _lastKnownServerOnline.Value != online)
+            {
+                ServerOnlineStateChanged?.Invoke(profile.Name, online);
+            }
+            _lastKnownServerOnline = online;
+
             if (!silent)
             {
                 StatusMessage = IsServerOnline
-                    ? $"Serveur {ActiveProfile.ServerAddress} joignable (SMB 445 actif)."
-                    : $"Serveur {ActiveProfile.ServerAddress} injoignable sur le port SMB 445.";
+                    ? $"Serveur {profile.ServerAddress} joignable (SMB 445 actif)."
+                    : $"Serveur {profile.ServerAddress} injoignable sur le port SMB 445.";
             }
 
             await UpdateDriveCardsAsync();

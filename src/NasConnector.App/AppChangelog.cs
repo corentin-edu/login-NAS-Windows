@@ -23,7 +23,9 @@ public static class AppChangelog
             Date = "Décembre 2026",
             Highlights =
             [
-                "Installation automatique des mises à jour, avec pourcentage de téléchargement et vérification d'intégrité (SHA-256).",
+                "Installation automatique des mises à jour, avec pourcentage de téléchargement et vérification d'intégrité (SHA-256 et signature).",
+                "Détection plus rapide d'une coupure réseau ou du NAS (vérification toutes les 15 secondes, accélérée dès qu'un essai échoue) et notification Windows quand le NAS passe en ligne/hors ligne.",
+                "Fermeture et redémarrage fiables de l'application pendant une mise à jour, avec option pour la relancer automatiquement à la fin de l'installation.",
                 "Historique des mises à jour affiché directement dans l'app (cette liste), au lieu des notes brutes de GitHub.",
                 "Notifications discrètes (toast) à la place des popups bloquantes pour les enregistrements réussis.",
                 "Correctifs de fiabilité : connexion multi-utilisateurs sur un même PC, détection de mot de passe incorrect, statut de connexion au NAS.",
