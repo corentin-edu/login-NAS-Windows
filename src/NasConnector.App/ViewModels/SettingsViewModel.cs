@@ -341,8 +341,8 @@ public class SettingsViewModel : ViewModelBase
         }
 
         // Velopack ne gere pas les installations MSI (ou n'a rien trouve) : on retombe sur
-        // la verification texte GitHub, seule a fonctionner dans ce cas, pour au moins
-        // signaler qu'une mise a jour existe au lieu de ne jamais rien dire.
+        // la verification texte via l'API de mise a jour, seule a fonctionner dans ce cas,
+        // pour au moins signaler qu'une mise a jour existe au lieu de ne jamais rien dire.
         UpdateCheckResult textResult = await _updateCatalog.CheckAsync(UpdateSource.Repository, CurrentVersion);
         _logger.Info($"MAJ silencieuse : textResult contacte={textResult.ContactedServer} disponible={textResult.UpdateAvailable} distante={textResult.RemoteVersion}");
         if (textResult.UpdateAvailable && textResult.RemoteVersion != null && textResult.MsiDownloadUrl != null)
@@ -453,7 +453,7 @@ public class SettingsViewModel : ViewModelBase
             }
 
             UpdateStatus = textResult.UpdateAvailable && textResult.RemoteVersion != null
-                ? $"Mise à jour {textResult.RemoteVersion} disponible, mais l'installation automatique n'est pas possible pour cette installation. Téléchargez-la depuis la page des releases GitHub."
+                ? $"Mise à jour {textResult.RemoteVersion} disponible, mais l'installation automatique n'est pas possible pour cette installation. Téléchargez-la depuis la page des téléchargements."
                 : "Vous êtes à jour.";
             return;
         }
@@ -479,7 +479,7 @@ public class SettingsViewModel : ViewModelBase
 
     private async Task OfferMsiSelfUpdateAsync(string remoteVersion, string msiDownloadUrl)
     {
-        _logger.Info($"MAJ : proposition d'auto-installation pour la version {remoteVersion} ({msiDownloadUrl}).");
+        _logger.Info($"MAJ : proposition d'auto-installation pour la version {remoteVersion}.");
         var confirm = AppDialog.Show(
             $"Mise à jour {remoteVersion} disponible. La telecharger et l'installer maintenant ?\n\nL'application va se fermer puis se relancer automatiquement.",
             "Mise à jour disponible",
@@ -507,7 +507,7 @@ public class SettingsViewModel : ViewModelBase
         if (msiPath == null)
         {
             _logger.Error("MAJ : echec du telechargement du .msi.");
-            UpdateStatus = "Le telechargement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            UpdateStatus = "Le telechargement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des telechargements.";
             return;
         }
 
@@ -519,7 +519,7 @@ public class SettingsViewModel : ViewModelBase
         if (!ok)
         {
             _logger.Error("MAJ : echec du lancement du script d'auto-installation.");
-            UpdateStatus = "Le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des releases GitHub.";
+            UpdateStatus = "Le lancement de la mise a jour a echoue. Reessayez plus tard ou telechargez-la depuis la page des telechargements.";
             return;
         }
 

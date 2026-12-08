@@ -103,4 +103,4 @@ docs/
 
 ## 📄 Licence
 
-Projet académique BTS SIO — usage éducatif.
+Projet réalisé dans un but pédagogique, par un étudiant en informatique.
